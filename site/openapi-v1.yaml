@@ -349,7 +349,7 @@ paths:
         tenant; any body `tenant_id` is ignored).
 
 
-        Send `"sandbox": true` to make a **test mode** application: a place to
+        Send `"sandbox": true` to make a **Sandbox** application: a place to
         run the widget, the API and webhooks end to end before you have a real
         customer domain. It connects only reserved `.test` names (the first
         label picks the outcome: `conflict.acme.test` stays pending with
@@ -358,10 +358,10 @@ paths:
         about 15 seconds), uses the manual rail only, and counts for nothing:
         no free domain, no quota, no billing, no metering and no reporting.
         Webhook events from it carry `"sandbox": true`. A workspace can hold up
-        to 3 test mode applications, each up to 100 connections (`sandbox_limit`).
-        A test mode application is always a development application, so leave
+        to 3 Sandbox applications, each up to 100 connections (`sandbox_limit`).
+        A Sandbox application is always a development application, so leave
         `environment` out. A live application never connects a `.test` name
-        (`sandbox_domain_reserved`), and a test mode one never connects a real
+        (`sandbox_domain_reserved`), and a Sandbox one never connects a real
         name (`sandbox_domain_required`). A delegated agent token needs `app:write`. An agent sees `client_secret` only when its grant also holds `tokens:mint`.
       security:
         - managementKey: []
@@ -386,7 +386,7 @@ paths:
                 sandbox:
                   type: boolean
                   description: >-
-                    Create a test mode application (see above). Fixed for the
+                    Create a Sandbox application (see above). Fixed for the
                     life of the application.
       responses:
         '201':
@@ -408,7 +408,7 @@ paths:
       summary: List applications
       tags: [Applications]
       description: >-
-        With an API key: the caller's own tenant's apps. A **test mode** key
+        With an API key: the caller's own tenant's apps. A **Sandbox** key
         lists only its own application, which is how a server learns which
         application a key belongs to. With the management key: `?tenant_id=`
         selects the tenant. A delegated agent token needs `app:read`.
@@ -1653,7 +1653,7 @@ paths:
         domains CustomDomain™ runs the DNS for, ask for `?dns_hosting=hosted`; the
         filter is applied in the database, so a page is full and `next_cursor`
         keeps walking the matching rows. A `dns_hosting` outside the enum is
-        rejected with **400**. Test mode connections never match it.
+        rejected with **400**. Sandbox connections never match it.
 
 
         A delegated agent token needs `domains:read`. It reads no
@@ -1844,7 +1844,7 @@ paths:
         of another workspace answers `404`.
 
 
-        A test mode domain takes `client_label` only (`403`
+        A Sandbox domain takes `client_label` only (`403`
         `sandbox_not_allowed` for the redirects).
 
 
@@ -1914,7 +1914,7 @@ paths:
           description: >-
             `forbidden`: a viewer's key, an end user's widget token or an agent
             token. `sandbox_not_allowed`: `www_redirect` or `redirect_to` on a
-            test mode domain.
+            Sandbox domain.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2330,7 +2330,7 @@ paths:
         the connection's domain and was minted with the end user's
         `end_user_ref` (not one of the install samples' `user_42` and
         `customer_123`); the application allows it (`end_user_saved_access` on
-        the application, never in test mode); the e-mail that tells the end
+        the application, never in the Sandbox); the e-mail that tells the end
         user their key was reused can be sent (the `end_user_contact` flag is
         on, an address was given for the token at mint or is held on the
         domain's connection when that connection names this end user, and the
@@ -6945,7 +6945,7 @@ paths:
       description: >-
         With an API key: endpoints across all the tenant's live apps (a test
         mode application's endpoints are left out unless `?app_id=` names it).
-        With a test mode API key: that application's endpoints. With a widget
+        With a Sandbox API key: that application's endpoints. With a widget
         JWT: the calling app's endpoints. Secrets are omitted. A delegated agent token needs `app:read`.
       security:
         - apiKey: []
@@ -6956,7 +6956,7 @@ paths:
           in: query
           required: false
           schema: { type: string }
-          description: Narrow to one application, which is how a live key reaches a test mode application's endpoints.
+          description: Narrow to one application, which is how a live key reaches a Sandbox application's endpoints.
         - name: limit
           in: query
           required: false
@@ -7334,7 +7334,7 @@ paths:
         Which parts of builds are available to the workspace, and whether the
         caller may manage them (`can_manage`, true for owners and admins). It
         needs a tenant API key; a widget token, a delegated agent token and a
-        test mode key are refused with `403`.
+        Sandbox key are refused with `403`.
       security:
         - apiKey: []
       responses:
@@ -9533,7 +9533,7 @@ paths:
                   type: string
                   description: >-
                     The application the key is for, one of the workspace's own
-                    live applications (a test mode application is refused, and
+                    live applications (a Sandbox application is refused, and
                     another workspace's is `404`). Left out, the key serves the
                     whole workspace and takes no share.
                 return_origin: { type: string, description: Web origin the popup posts its result to; must be on the server's allowlist. }
@@ -9563,7 +9563,7 @@ paths:
             `browser_account_unavailable` (not the console's own call, or not
             a caller that may), `browser_customer_present_only` (no known
             `Origin`), `browser_provider_not_allowed`, `sandbox_not_allowed` (a
-            test mode application) or `forbidden` (a viewer).
+            Sandbox application) or `forbidden` (a viewer).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -9624,7 +9624,7 @@ paths:
                   type: string
                   description: >-
                     The application the account is for, one of the workspace's
-                    own live applications (a test mode application is refused,
+                    own live applications (a Sandbox application is refused,
                     and another workspace's is `404`). Left out, the account
                     serves the whole workspace.
                 return_origin: { type: string, description: Web origin the popup posts its result to; must be on the server's allowlist. }
@@ -11854,7 +11854,7 @@ components:
         sandbox:
           type: boolean
           description: >-
-            `true` for a **test mode** application, made with `"sandbox": true`
+            `true` for a **Sandbox** application, made with `"sandbox": true`
             on `POST /applications`. It runs the whole connect flow end to end
             (the widget, the API, webhooks) against simulated DNS, on
             reserved `.test` names only, and never touches a real domain, the
@@ -11878,7 +11878,7 @@ components:
             consent. On by default; set it with `PATCH /applications/{id}`. The
             access is that end user's own: bound to them and to this
             application, never usable by your team or by another end user.
-            Always `false` for a test mode application, whose sign-ins are
+            Always `false` for a Sandbox application, whose sign-ins are
             simulated and keep nothing.
         secure_sign_in:
           $ref: '#/components/schemas/SecureSignInStatus'
@@ -11887,7 +11887,7 @@ components:
           format: date-time
           description: >-
             When one of your API keys first minted a widget token for this
-            application. Absent until then, and for a test mode application.
+            application. Absent until then, and for a Sandbox application.
         created_at: { type: string, format: date-time }
     SecureSignInStatus:
       type: object
@@ -12817,7 +12817,7 @@ components:
             not connected, sorted: "This account holds 11 more domains".
             A domain counts as connected when the workspace has a connection
             for it or for a name under it, in any application; a failed
-            connection and a test mode one count for nothing. Only on `GET
+            connection and a Sandbox one count for nothing. Only on `GET
             /provider-accounts/{id}` and on the answer of a secure sign-in's
             keep (`POST /browser-sessions/{sid}:keep`), and only for whoever
             manages the account (`can_manage`; never a viewer): listing a key's
@@ -13104,7 +13104,7 @@ components:
         sandbox:
           type: boolean
           description: >-
-            `true` when the connection belongs to a test mode application. Its
+            `true` when the connection belongs to a Sandbox application. Its
             DNS is simulated, nothing real is read, written or served, and it
             counts for nothing (no free domain, quota, billing or metering).
             Copied from the application at create and never changed. Omitted
@@ -13284,7 +13284,7 @@ components:
         nameserver move of the workspace on the domain or a parent of it decides
         (`active` is hosted, a move still under way is moving, one that failed
         because the domain's nameservers moved away again is failed; a rolled
-        back or otherwise failed move counts for nothing). A test mode
+        back or otherwise failed move counts for nothing). A Sandbox
         connection is always `none`.
       required: [state]
       properties:
@@ -13397,7 +13397,7 @@ components:
             `www_redirect_apex_only`. Available on every plan. Turning it on
             adds a `www` record to the records the domain needs; turning it off
             takes it out, and the edge then answers for `www.acme.com` only if
-            you connected it as its own domain. Not for a test mode domain
+            you connected it as its own domain. Not for a Sandbox domain
             (`403` `sandbox_not_allowed`).
         redirect_to:
           type: string
@@ -13422,7 +13422,7 @@ components:
             `redirect_loop` when the target is the domain itself or a visit
             would come back to a host it has been through, through this
             domain's `www` redirect or any forward of your own domains, or goes
-            through more than 8 forwards in a row. Not for a test mode domain.
+            through more than 8 forwards in a row. Not for a Sandbox domain.
     ConnectionUpdated:
       allOf:
         - { $ref: '#/components/schemas/ConnectionWithRecords' }
@@ -14374,7 +14374,7 @@ components:
         sandbox:
           type: boolean
           description: >-
-            `true` when the check ran for a test mode application: nothing was
+            `true` when the check ran for a Sandbox application: nothing was
             looked up, the answer is always the manual rail, and the domain
             must be a reserved `.test` name. Omitted on a real check.
         subdomain:

@@ -52,6 +52,10 @@ const nextConfig: NextConfig = {
       // custom-domains repo, which used to own these same two redirects when
       // it rendered /docs itself — see that repo's DEPLOYMENT-adjacent PR.)
       { source: "/docs/mcp", destination: "/docs/mcp/overview", permanent: true },
+      // Pages that moved into the Build and Design groups (DOC-2).
+      { source: "/docs/guides/test-mode", destination: "/docs/build/sandbox", permanent: true },
+      { source: "/docs/getting-started/api", destination: "/docs/build/api", permanent: true },
+      { source: "/docs/widget-sdk/designing-the-widget", destination: "/docs/design/branding", permanent: true },
       {
         source: "/docs/widget-sdk",
         destination: "/docs/authentication/widget-tokens",
@@ -60,7 +64,7 @@ const nextConfig: NextConfig = {
       // Running the platform yourself is no longer documented: the self-hosting
       // section was removed, and its inbound links land on the hosted paths
       // instead of a 404. (/docs/getting-started/quickstart, the old self-hosted
-      // quickstart's address, is a page again: the hosted test mode quickstart.)
+      // quickstart's address, is a page again: the hosted Sandbox quickstart.)
       { source: "/docs/self-hosting", destination: "/docs/getting-started/overview", permanent: true },
       { source: "/docs/self-hosting/:path*", destination: "/docs/getting-started/overview", permanent: true },
       // The Entri evaluation guide moved to the marketing blog, where dated,
