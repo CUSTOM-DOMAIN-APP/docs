@@ -48,7 +48,7 @@ The census of 2026-10-31: 217 catalogued, 66 provider API, 6 OAuth, 1 Domain Con
 
 Where to start, depending on why you are here:
 
-- **Shipping the feature:** [getting started](content/getting-started/) walks a first domain end to end in about five minutes.
+- **Shipping the feature:** [quickstart](content/quickstart/) walks a first domain end to end in about five minutes.
 - **Embedding it:** [widget and SDK](content/widget-sdk/) for the drop-in flow, [API reference](content/api-reference/) for every endpoint behind it.
 - **Automating it from an agent:** [the hosted MCP server](content/mcp/), streamable HTTP with OAuth client credentials.
 - **Something is stuck:** [troubleshooting](content/troubleshooting.mdx) and [DNS behavior](content/dns/) cover propagation, CAA and the pending states.
@@ -76,7 +76,7 @@ curl -s https://api.customdomain.ai/v1/providers/census | head -c 200
 ```text
 .
 ├── content/              # every documentation page, as MDX: this is the product
-│   ├── getting-started/  # the test mode quickstart, then one page per path (console, API, widget, MCP)
+│   ├── quickstart/       # the four stage Quickstart, the terminal walkthrough, the console and the go-live checklist
 │   ├── guides/           # task guides: set up, connect, choose a solution, serve from your app
 │   ├── concepts/         # architecture, connections, how domains classify into setup types
 │   ├── authentication/   # API keys, member roles, short-lived widget tokens
