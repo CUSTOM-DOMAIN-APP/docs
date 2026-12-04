@@ -15,7 +15,7 @@ metaDescription: "Lookup tables for CustomDomain™: enums, DNS record types, we
 
 **PlanId**: `starter`, `startup`, `growth`, `premium`, `enterprise` (and `free`, retired on 2026-09-29: it still names a legacy workspace moving to a paid plan, and is never offered).
 
-**BillingState**: `trialing`, `active`, `past_due`, `grace`, `blocked`, `comped`, `canceled`, `legacy_free` (see [Plans & quotas](/docs/billing/plans-and-quotas#billing-states)).
+**BillingState**: `trialing`, `active`, `past_due`, `grace`, `blocked`, `comped`, `canceled`, `legacy_free` (see [Billing and usage](/docs/billing/plans-and-quotas#billing-states)).
 
 **Environment**: `production`, `staging`, `development`.
 
@@ -57,7 +57,7 @@ string:
 | `conflict` | 409 | The request conflicts with the resource's current state. |
 | `rate_limited` | 429 | Too many requests; slow down and retry shortly. |
 | `reach_quota` | 429 | The workspace has made as many reads at DNS providers, to find out what a key reaches, as it may this hour. `Retry-After` is the seconds until the hour ends. See [provider accounts](/docs/connect-flow/provider-accounts#checks-at-the-provider-have-an-hourly-limit). |
-| `billing_required` | 402 | The workspace has no active subscription or trial, so new connections and new credentials (API keys, applications, rotated secrets) are refused (existing ones keep working). A new workspace's first ten domains (its free domains) are the exception: they connect without a card, and the next one is refused. `details` says why and where an owner or admin can fix it. See [Plans & quotas](/docs/billing/plans-and-quotas#what-a-refusal-looks-like). |
+| `billing_required` | 402 | The workspace has no active subscription or trial, so new connections and new credentials (API keys, applications, rotated secrets) are refused (existing ones keep working). A new workspace's first ten domains (its free domains) are the exception: they connect without a card, and the next one is refused. `details` says why and where an owner or admin can fix it. See [Billing and usage](/docs/billing/plans-and-quotas#what-a-refusal-looks-like). |
 | `connections_unavailable` | 402 | The same refusal as the tenant's end users see it, with a neutral message that says nothing about the tenant's billing or account. A connect-scoped widget token (your customer in the widget) gets it in place of `billing_required`, `quota_exceeded` and `workspace_suspended`. |
 | `quota_exceeded` | 402 | A Starter workspace connected its allowance of 10 domains in any 12 months (only where the deployment enforces quotas). |
 | `workspace_suspended` | 403 | CustomDomain™ support suspended the workspace. New connections, every connect step on a domain it already has (a key apply, a provider sign in, one-click setup, the Route 53 access role, the hosted zone and `:reapply`) and the start of a domain purchase are refused. Reads, rechecks and removals keep working, and connected domains keep their records. Only support can resume the workspace. |
