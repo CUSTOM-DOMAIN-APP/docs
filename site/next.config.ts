@@ -59,10 +59,29 @@ const nextConfig: NextConfig = {
       },
       // Running the platform yourself is no longer documented: the self-hosting
       // section was removed, and its inbound links land on the hosted paths
-      // instead of a 404. (/docs/getting-started/quickstart, the old self-hosted
-      // quickstart's address, is a page again: the hosted test mode quickstart.)
-      { source: "/docs/self-hosting", destination: "/docs/getting-started/overview", permanent: true },
-      { source: "/docs/self-hosting/:path*", destination: "/docs/getting-started/overview", permanent: true },
+      // instead of a 404. (The old self-hosted quickstart's address, /docs/getting-started/quickstart,
+      // now redirects to the terminal walkthrough.)
+      { source: "/docs/self-hosting", destination: "/docs/quickstart", permanent: true },
+      { source: "/docs/self-hosting/:path*", destination: "/docs/quickstart", permanent: true },
+      // The getting-started section was folded into Quickstart, Widget, Build and MCP. The old pages keep
+      // answering here, and the section address itself lands on the Quickstart.
+      { source: "/docs/getting-started", destination: "/docs/quickstart", permanent: true },
+      { source: "/docs/getting-started/quickstart", destination: "/docs/quickstart/terminal", permanent: true },
+      { source: "/docs/getting-started/quickstart.md", destination: "/docs/quickstart/terminal.md", permanent: true },
+      { source: "/docs/getting-started/go-live-checklist", destination: "/docs/quickstart/go-live-checklist", permanent: true },
+      { source: "/docs/getting-started/go-live-checklist.md", destination: "/docs/quickstart/go-live-checklist.md", permanent: true },
+      { source: "/docs/getting-started/console", destination: "/docs/quickstart/console", permanent: true },
+      { source: "/docs/getting-started/console.md", destination: "/docs/quickstart/console.md", permanent: true },
+      { source: "/docs/getting-started/widget", destination: "/docs/widget-sdk/widget", permanent: true },
+      { source: "/docs/getting-started/widget.md", destination: "/docs/widget-sdk/widget.md", permanent: true },
+      { source: "/docs/getting-started/api", destination: "/docs/build/api", permanent: true },
+      { source: "/docs/getting-started/api.md", destination: "/docs/build/api.md", permanent: true },
+      { source: "/docs/getting-started/cli", destination: "/docs/build/cli", permanent: true },
+      { source: "/docs/getting-started/cli.md", destination: "/docs/build/cli.md", permanent: true },
+      { source: "/docs/getting-started/mcp", destination: "/docs/mcp/get-started", permanent: true },
+      { source: "/docs/getting-started/mcp.md", destination: "/docs/mcp/get-started.md", permanent: true },
+      { source: "/docs/getting-started/overview", destination: "/docs/quickstart", permanent: true },
+      { source: "/docs/getting-started/overview.md", destination: "/docs/quickstart.md", permanent: true },
       // The Entri evaluation guide moved to the marketing blog, where dated,
       // promotable content belongs — docs and blog both ranking for "entri
       // alternative" split our own traffic between two of our hosts. A 301

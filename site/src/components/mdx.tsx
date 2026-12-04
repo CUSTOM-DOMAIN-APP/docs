@@ -2,7 +2,7 @@
  * Every component an MDX page may use without importing it: Fumadocs' defaults (Cards, Callout, code block tabs)
  * plus Steps, Tabs, Accordions and TypeTable, keyboard-scrollable tables, zoomable images, the npm usage card, and the docs icon set
  * (src/components/section-icons.tsx) so a card can take an icon, as on Better Auth's introduction page:
- * `<Card icon={<Rocket />} title="Quickstart" href="/docs/getting-started/quickstart" />`.
+ * `<Card icon={<Rocket />} title="Quickstart" href="/docs/quickstart/terminal" />`.
  */
 
 import defaultMdxComponents from "fumadocs-ui/mdx";
