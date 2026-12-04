@@ -9,6 +9,16 @@ on:
 permissions:
   contents: read
 jobs:
+  catalog:
+    # The generated parts (plans table, "Open in console" links, counts) match catalog-facts.json, and the generator's own tests pass.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test scripts/*.test.mjs
+      - run: node scripts/apply-catalog.mjs --check
   site:
     runs-on: ubuntu-latest
     defaults:

@@ -1,0 +1,76 @@
+/*
+ * Tests for scripts/apply-catalog.mjs: a changed plan row changes the printed table, a stale page is caught by
+ * --check, a link already made by hand is not repeated, and the counts print as words and numbers. Run: node --test scripts/*.test.mjs
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { applyBlocks, numberWord, plansTable } from "./apply-catalog.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+const facts = () => ({
+  plans: [{ id: "starter", name: "Starter" }, { id: "growth", name: "Growth" }],
+  groups: [{ id: "g", name: "Connect", rows: [
+    { id: "a", name: "Widget", docs: "widget-sdk/overview", included: { starter: true, growth: true } },
+    { id: "b", name: "Secure", docs: null, included: { starter: false, growth: true } },
+  ] }],
+  console_links: [{ docs: "p", links: [{ route: "/app/x", label: "Open X in console", feature: "a" }] }],
+  counts: { providers_floor: 300, mcp_tools: 46 },
+});
+
+test("the table has a row per feature and Yes or No per plan", () => {
+  const t = plansTable(facts());
+  assert.match(t, /\| \[Widget\]\(\/docs\/widget-sdk\/overview\) \| Yes \| Yes \|/);
+  assert.match(t, /\| Secure \| No \| Yes \|/);
+});
+
+test("changing a plan row changes the table, and the old text is then stale", () => {
+  const page = "{/* catalog:plans-table */}{/* /catalog:plans-table */}\n";
+  const before = applyBlocks(page, facts(), "billing/x");
+  const f = facts();
+  f.groups[0].rows[1].included.starter = true;
+  const after = applyBlocks(before, f, "billing/x");
+  assert.notEqual(after, before);
+  assert.match(after, /\| Secure \| Yes \| Yes \|/);
+  assert.equal(applyBlocks(after, f, "billing/x"), after, "applying twice changes nothing");
+});
+
+test("console links are added after the front matter, once, and skip a route the page links by hand", () => {
+  const page = "---\ntitle: P\n---\n\nBody\n";
+  const once = applyBlocks(page, facts(), "p");
+  assert.match(once, /---\n\n\{\/\* catalog:console-links \*\/\}\n<OpenInConsole to="\/app\/x" label="Open X in console" \/>/);
+  assert.equal(applyBlocks(once, facts(), "p"), once);
+  const manual = "---\ntitle: P\n---\n\n<OpenInConsole to=\"/app/x?tab=1\" label=\"Open\" />\n";
+  assert.equal(applyBlocks(manual, facts(), "p"), manual);
+});
+
+test("counts print inline, in Markdown and MDX comment styles", () => {
+  const md = "more than <!-- catalog:providers-floor -->0<!-- /catalog:providers-floor --> hosts; {/* catalog:mcp-tools */}0{/* /catalog:mcp-tools */} tools; <!-- catalog:mcp-tools-word -->x<!-- /catalog:mcp-tools-word -->";
+  assert.equal(applyBlocks(md, facts(), null), "more than <!-- catalog:providers-floor -->300<!-- /catalog:providers-floor --> hosts; {/* catalog:mcp-tools */}46{/* /catalog:mcp-tools */} tools; <!-- catalog:mcp-tools-word -->Forty-six<!-- /catalog:mcp-tools-word -->");
+  assert.equal(numberWord(21), "twenty-one");
+});
+
+test("--check exits 1 on a stale checkout and 0 once written", () => {
+  const dir = mkdtempSync(join(tmpdir(), "apply-catalog-"));
+  mkdirSync(join(dir, "scripts"));
+  mkdirSync(join(dir, "content/billing"), { recursive: true });
+  mkdirSync(join(dir, "content/p"), { recursive: true });
+  cpSync(join(HERE, "apply-catalog.mjs"), join(dir, "scripts/apply-catalog.mjs"));
+  writeFileSync(join(dir, "catalog-facts.json"), JSON.stringify(facts()));
+  writeFileSync(join(dir, "content/billing/plans-and-quotas.mdx"), "{/* catalog:plans-table */}{/* /catalog:plans-table */}\n");
+  writeFileSync(join(dir, "content/p.mdx"), "---\ntitle: P\n---\n\nBody\n");
+  const run = (...a) => spawnSync("node", ["scripts/apply-catalog.mjs", ...a], { cwd: dir, encoding: "utf8" });
+  assert.equal(run("--check").status, 1);
+  assert.equal(run().status, 0);
+  assert.equal(run("--check").status, 0);
+  assert.match(readFileSync(join(dir, "content/p.mdx"), "utf8"), /OpenInConsole/);
+  const f = facts();
+  f.groups[0].rows[0].included.starter = false;
+  writeFileSync(join(dir, "catalog-facts.json"), JSON.stringify(f));
+  assert.equal(run("--check").status, 1, "a changed plan row makes the page stale");
+});
