@@ -24,7 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OPEN = "(?:<!--|\\{/\\*)";
-const CLOSE = "(?:-->|\\*/\\})";
+const CLOSE = "(?:--!?>|\\*/\\})";
 const BLOCK = (name) => new RegExp(`${OPEN} catalog:${name} ${CLOSE}([\\s\\S]*?)${OPEN} /catalog:${name} ${CLOSE}`, "g");
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];

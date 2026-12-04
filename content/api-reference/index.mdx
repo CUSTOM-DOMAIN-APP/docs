@@ -5,10 +5,8 @@ description: "Base URL, the four token types and how to send them, API versionin
 
 Base URL: `https://api.customdomain.ai/v1`. All requests
 and responses are JSON. The pages below this one are **generated** from the OpenAPI document
-`openapi-v1.yaml` (see [how this stays in sync](#keeping-this-in-sync)); this
-page is the only hand-written one in the section. The control-plane serves a
-generated copy of that same document live at `GET /v1/openapi.json`; CI fails
-if the two ever disagree.
+`openapi-v1.yaml`; this
+page is the only hand-written one in the section. The same document is served live at `GET /v1/openapi.json`.
 
 ## Discovery endpoints
 
@@ -67,7 +65,7 @@ write to support. Internal errors return a
 generic `title`; the specifics are logged server-side under a request id, never
 returned.
 
-The full list of codes is the `ErrorCode` schema in the [OpenAPI document](#keeping-this-in-sync). New codes may be added, so treat a code you do not know as a generic error of its HTTP status.
+The full list of codes is the `ErrorCode` schema in the OpenAPI document. New codes may be added, so treat a code you do not know as a generic error of its HTTP status.
 
 This table and the "Error envelope &amp; codes" section on the
 [Reference](/docs/reference) page are maintained separately; keep both in
@@ -87,40 +85,3 @@ sync when a code changes.
   billing checkout, webhooks, Power, Secure/SSL) return `503 service_unavailable`
   when the deployment hasn't wired them (`SELL_PURCHASE_ENABLED`,
   `POWER_ENABLED`, `SECURE_ENABLED`, and similar flags, all unset by default).
-
-## Keeping this in sync
-
-`openapi-v1.yaml` is the single source of truth for the wire contract. Two
-things are generated from it, and they are kept honest in different ways.
-
-**The served document.** `GET /v1/openapi.json` does not read the YAML at
-runtime: the control-plane embeds its own copy
-(`services/control-plane/internal/api/openapi.json`) into the binary so the
-endpoint needs no filesystem and no build step. That copy is **generated** from
-`openapi-v1.yaml`, and CI (the `openapi-sync` job, running
-`infra/scripts/check-openapi-sync.sh`) fails any change where the two are not
-byte-identical after canonical rendering. So the served JSON and this reference
-always describe the same contract, but they are two files, and the YAML is the
-one to edit. After changing it, run:
-
-```bash
-infra/scripts/check-openapi-sync.sh --write
-```
-
-and commit the regenerated JSON alongside. Editing the JSON directly is a
-mistake the gate will catch: a hand-patch there is invisible to `npm run
-lint:openapi` and to these pages. (That is not hypothetical: before the gate
-existed, the two files had drifted in *both* directions at once, each holding
-`DomainCheck` fields the other lacked.)
-
-**These reference pages.** They are rendered from the same YAML by
-`npm run gen:api` and the output is committed, so a spec change shows up as a
-reviewable docs diff. That regeneration is a **contributor step, not a CI
-gate**: re-run it in the same PR as any spec change (see `AGENTS.md`, "Docs
-stay in sync"). `next build` will fail on a spec the renderer cannot load, but
-it will not tell you that a committed page is one revision stale.
-
-Note that nothing validates *requests* against this document: the control-plane
-hand-writes its request decoding (with unknown fields rejected). The spec is the
-contract of record, not the enforcement mechanism, which is exactly why the
-drift gate above matters.

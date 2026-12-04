@@ -55,6 +55,11 @@ test("counts print inline, in Markdown and MDX comment styles", () => {
   assert.equal(numberWord(21), "twenty-one");
 });
 
+test("a comment closed with --!> also ends a block", () => {
+  const md = "<!-- catalog:providers-floor -->0<!-- /catalog:providers-floor --!>";
+  assert.equal(applyBlocks(md, facts(), null), "<!-- catalog:providers-floor -->300<!-- /catalog:providers-floor --!>");
+});
+
 test("--check exits 1 on a stale checkout and 0 once written", () => {
   const dir = mkdtempSync(join(tmpdir(), "apply-catalog-"));
   mkdirSync(join(dir, "scripts"));

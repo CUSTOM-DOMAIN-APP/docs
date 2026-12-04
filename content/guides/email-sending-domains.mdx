@@ -22,7 +22,7 @@ approves a change instead of copying values between two screens.
 
 ## Connect the domain
 
-1. Create a connection for the sending domain. Pass `validate_dmarc` to have an existing DMARC record checked.
+1. Create a connection for the sending domain.
 2. If your records are minted per domain, supply them with `PUT /v1/connections/{id}/records`. Hosts are relative to the connection (`s1._domainkey`, `bounce`, `_dmarc`).
 3. Open the widget, or send the customer through the connection's setup. They approve once at their DNS provider, or follow guided steps that turn green as each record appears.
 4. Listen for `connection.live` and show the domain as verified.
@@ -30,7 +30,7 @@ approves a change instead of copying values between two screens.
 ```bash
 curl -X POST https://api.customdomain.ai/v1/connections \
   -H "Authorization: Bearer $CUSTOMDOMAIN_API_KEY" -H "Content-Type: application/json" \
-  -d '{"domain": "mail.example.com", "validate_dmarc": true}'
+  -d '{"domain": "mail.example.com"}'
 
 curl -X PUT https://api.customdomain.ai/v1/connections/{id}/records \
   -H "Authorization: Bearer $CUSTOMDOMAIN_API_KEY" -H "Content-Type: application/json" \
@@ -41,7 +41,7 @@ curl -X PUT https://api.customdomain.ai/v1/connections/{id}/records \
 ```
 
 The `PUT` is server to server only. Try the whole flow first in the
-[Sandbox](/docs/guides/test-mode).
+[Sandbox](/docs/build/sandbox).
 
 ## One SPF record
 
@@ -73,5 +73,5 @@ passes.
 
 - [Email DNS and SPF merge](/docs/dns/email-dns)
 - [Create a connection](/docs/connect-flow/create-a-connection)
-- [The widget](/docs/getting-started/widget)
+- [The widget](/docs/widget-sdk/widget)
 - [Webhooks](/docs/webhooks/overview)
