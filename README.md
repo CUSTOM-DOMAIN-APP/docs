@@ -1,8 +1,8 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/media/customdomain-mark-dark.png"><img src=".github/media/customdomain-mark.png" alt="CustomDomain" width="56"></picture></p>
-<h1 align="center">CustomDomain Docs</h1>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/media/customdomain-mark-dark.png"><img src=".github/media/customdomain-mark.png" alt="CustomDomain™" width="56"></picture></p>
+<h1 align="center">CustomDomain™ Docs</h1>
 <p align="center"><b>The source of docs.customdomain.ai: how to embed the CustomDomain™ widget so your users connect their own domain.</b></p>
 <p align="center"><a href="https://docs.customdomain.ai/docs"><img src="https://img.shields.io/badge/docs-docs.customdomain.ai-1c1917?style=flat" alt="docs"></a> <a href="https://status.customdomain.ai"><img src="https://img.shields.io/badge/status-status.customdomain.ai-1c1917?style=flat" alt="status"></a> <a href="https://docs.customdomain.ai/docs/llms.txt"><img src="https://img.shields.io/badge/llms.txt-agent%20index-1c1917?style=flat" alt="llms.txt"></a> <a href="https://www.producthunt.com/products/custom-domain"><img src="https://img.shields.io/badge/Product%20Hunt-CustomDomain-1c1917?style=flat&logo=producthunt&logoColor=white" alt="Product Hunt"></a></p>
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/media/widget-flow-dark.png"><img src=".github/media/widget-flow-light.png" alt="The CustomDomain widget: your user types their domain, signs in at their provider, and it goes live" width="860"></picture></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/media/widget-flow-dark.png"><img src=".github/media/widget-flow-light.png" alt="The CustomDomain™ widget: your user types their domain, signs in at their provider, and it goes live" width="860"></picture></p>
 
 [Website](https://customdomain.ai) · [Docs](https://docs.customdomain.ai/docs) · [Console](https://app.customdomain.ai) · [API reference](https://docs.customdomain.ai/docs/api-reference) · [Changelog](https://docs.customdomain.ai/docs/changelog) · [llms.txt](https://docs.customdomain.ai/docs/llms.txt)
 
