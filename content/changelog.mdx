@@ -363,7 +363,7 @@ application to a dated API version.
   and Try it live (a link to Widget still opens Install). Ways to connect shows what your users are offered when they
   connect a domain, one row per way with a line and a docs link: sign in with their provider and adding the records
   (always on), secure sign-in (read only: on or off for your workspace, with why), **Use their saved access** (a switch
-  for `end_user_saved_access`, on by default, off for a test mode application) and **DNS hosting** (Off, Offer it, Offer
+  for `end_user_saved_access`, on by default, off for a Sandbox application) and **DNS hosting** (Off, Offer it, Offer
   it first, who runs it, and how many domains it hosts). The DNS hosting setting is the same one as on an
   application's Settings tab. Each row that the widget has a screen for has **Preview this**, which opens the Design
   preview on it. Owners, admins and members can change the settings; a viewer sees them off with the reason. A link to
@@ -591,7 +591,7 @@ application to a dated API version.
   `PATCH /v1/applications/{id}` takes a new `end_user_saved_access` (`true` or `false`, never `null`), alone or
   with `name` and `nameserver_migration`. It decides whether an end user who signed in securely for one domain
   may reuse the access their own sign-in kept for their next domain in the same application, after one tap of
-  consent. It is on by default for every application, and a test mode application always reads `false`. Every
+  consent. It is on by default for every application, and a Sandbox application always reads `false`. Every
   application answer now carries it, and also `secure_sign_in` (`available`, and `reason` of `switched_off` or
   `not_enabled_for_workspace`), a read-only line on whether the secure sign-in can run for your workspace at all.
   Nothing in the connect flow reads the setting yet; the saved access itself follows.
@@ -949,7 +949,7 @@ application to a dated API version.
   result. Your API key never goes into the code you copy: the server code reads it from your environment. Then pick
   where to keep building, or **Try it now**.
 - **Run your first connection.** The Overview's go-live list now starts with one choice of four: see the widget as
-  your customers do, connect a domain you own (your first 10 domains are free), try the whole flow in test mode, or
+  your customers do, connect a domain you own (your first 10 domains are free), try the whole flow in the Sandbox, or
   copy a prompt that lets your AI agent connect a domain. It also opens once by itself after the welcome.
 
 - **A quicker start for products that embed the widget.** After your brand, the welcome asks one thing: are you
@@ -978,16 +978,16 @@ application to a dated API version.
   Mint the token with an API key instead: `POST https://app.customdomain.ai/api/widget-token`
   with your API key as the bearer token, and keep the key on your server. [Widget tokens](/docs/authentication/widget-tokens)
   now explains this, and the setup guides quote the current census (178 providers).
-- **Test mode: run the widget, the API and your webhooks before a customer has a domain.** A test mode application runs the
+- **Sandbox: run the widget, the API and your webhooks before a customer has a domain.** A Sandbox application runs the
   whole connect flow on made up names that end in `.test`, such as `www.acme.test`, and decides how each one ends from the
   name: any name goes live after about 15 seconds, `conflict.acme.test` stays pending as if another account had it, and
   `timeout.acme.test` fails after a minute. It needs no card, it does not use up your free domains or your plan's allowance, it is
   never billed, and nothing is looked up or served. Webhooks from it are signed and delivered like any other and carry
-  `"sandbox": true`. Make one with **Try test mode** in the console's application switcher, or with `"sandbox": true` on
-  `POST /v1/applications`. The widget says **Test mode** across the top and asks for a `.test` name. A test mode key can run the
+  `"sandbox": true`. Make one with **Try Sandbox** in the console's application switcher, or with `"sandbox": true` on
+  `POST /v1/applications`. The widget says **Sandbox** across the top and asks for a `.test` name. A Sandbox key can run the
   connect flow and read its own webhooks, and nothing else, so one left in a repository is worth nothing. A `cd_test_` key is not
-  a test mode key: keys made for a staging or development environment start with it too and work on real domains, so read the
-  application's `sandbox` field. See [Test mode](/docs/guides/test-mode).
+  a Sandbox key: keys made for a staging or development environment start with it too and work on real domains, so read the
+  application's `sandbox` field. See [Sandbox](/docs/build/sandbox).
 - **Connect your AI agent from the welcome, and get a ping when a domain is live.** The welcome has an optional step for the
   agent you use: pick Claude Code, Claude Desktop, Codex, Cursor, VS Code, ChatGPT or another, and it shows the one command or the few
   fields that add CustomDomain™ to it, then a prompt to paste that tells the agent what to do first (your domain, your list or your

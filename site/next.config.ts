@@ -52,6 +52,12 @@ const nextConfig: NextConfig = {
       // custom-domains repo, which used to own these same two redirects when
       // it rendered /docs itself — see that repo's DEPLOYMENT-adjacent PR.)
       { source: "/docs/mcp", destination: "/docs/mcp/overview", permanent: true },
+      // Pages that moved into the Build and Design groups (DOC-2). The getting-started/api
+      // redirect lives with the other getting-started redirects (DOC-1).
+      { source: "/docs/guides/test-mode", destination: "/docs/build/sandbox", permanent: true },
+      { source: "/docs/guides/test-mode.md", destination: "/docs/build/sandbox.md", permanent: true },
+      { source: "/docs/widget-sdk/designing-the-widget", destination: "/docs/design/branding", permanent: true },
+      { source: "/docs/widget-sdk/designing-the-widget.md", destination: "/docs/design/branding.md", permanent: true },
       {
         source: "/docs/widget-sdk",
         destination: "/docs/authentication/widget-tokens",
