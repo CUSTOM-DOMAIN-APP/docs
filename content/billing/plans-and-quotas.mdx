@@ -123,17 +123,11 @@ calendar month, and the quota gate compares a count against the plan's
   **50 in any one month**. Ceiling division means the annualized entitlement
   never shrinks below what was sold.
 
-> **Whether that monthly number *blocks* takes both a plan property and a deployment switch.**
+> **Whether that monthly number *blocks* depends on the plan and on the deployment.**
 > The plan property is `hard_cap`, and it is `true` only on `starter` (and the retired `free`).
 > See [Overage](#overage) for why no larger tier is ever refused.
-> The switch is `BILLING_ENFORCE_QUOTA`.
-> `infra/docker-compose.prod.yml` ships it defaulted to `0`, so the hosted service only meters and refuses nothing at quota.
-> `1` turns enforcement on.
-> Both must hold.
-> The gate also fails **open** by design, even when enabled.
-> A billing lookup error allows the connect, instead of blocking a customer during a billing outage.
-> The gate is `enforceQuota` in `services/control-plane/internal/api/billing.go`.
-> The billing service applies the same `hard_cap` rule in `ConnectDomain`, so the two cannot disagree.
+> Read `quota_enforced` on the usage response to see whether a refusal is possible right now.
+> A billing lookup error never blocks a customer from connecting.
 
 All of these are published on `GET /v1/plans` (`domains_per_year`,
 `domains_per_month`, `quota` and `quota_window_months`). `GET /v1/billing/usage`
@@ -412,7 +406,7 @@ omitted entirely on an unlimited plan.
 
 `hard_cap` is the plan's refusal policy, and it is `true` only on `starter`.
 `quota_enforced` reports whether a `402` is actually possible **right now**.
-It needs `hard_cap` *and* the deployment's `BILLING_ENFORCE_QUOTA`, and a client cannot see the second.
+It needs `hard_cap` *and* enforcement to be on for the deployment.
 On every larger tier, `quota_enforced` is `false` at any usage.
 The example above is a `growth` tenant at 412 used against a quota of 50.
 It reads `at_limit` and `quota_enforced: false`, and nothing is refused.
