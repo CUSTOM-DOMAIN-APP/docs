@@ -20,5 +20,18 @@ In the console: [Overview](https://app.customdomain.ai/app).
 Prefer a terminal, with cURL or Node, from the first request? The
 [terminal walkthrough](/docs/quickstart/terminal) covers stage 1 that way.
 
+## If it fails
+
+| What you see | Likely cause | Fix |
+| --- | --- | --- |
+| `401` when you mint a widget token | An API key sent as the `client_secret`, or an application id that does not match the secret | [401 when minting a widget token](/docs/troubleshooting#401-unknown-application-or-secret-when-minting-a-widget-token) |
+| `402 billing_required` when you create a key or application | A new workspace needs a card before it makes a new credential | [Billing required](/docs/troubleshooting#a-card-is-needed-to-create-api-keys-402-billing_required) |
+| The widget stops with a session message | The token lasted 15 minutes and the setup took longer | Pass `getToken` to the widget: [The widget says the session ended](/docs/troubleshooting#the-widget-says-the-session-ended) |
+| The widget waits at the setup check | The page's address is not an allowed origin | [Allowed origins](/docs/widget-sdk/allowed-origins) |
+| A connection stays `pending` | The records are not yet in public DNS | Use **Re-check now**, or read [what "pending" means](/docs/troubleshooting#a-connection-is-waiting-in-pending) |
+| A connection stays `propagating` | Records were written and DNS is still being watched | [Stuck in propagating](/docs/troubleshooting#a-connection-is-stuck-in-propagating) |
+| A connection reads `failed` | Records we wrote never propagated, or a write was refused | [What "failed" means](/docs/troubleshooting#what-failed-means-now) |
+| `400 sandbox_domain_required` or `sandbox_domain_reserved` | A real name sent to a Sandbox application, or a `.test` name sent to a live one | Use `.test` names in the Sandbox and real names in a live application: [Sandbox](/docs/build/sandbox) |
+
 After the fourth stage, add a [webhook](/docs/webhooks/overview) and
 [brand the widget](/docs/widget-sdk/reference).
