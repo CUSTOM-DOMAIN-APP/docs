@@ -6746,14 +6746,17 @@ paths:
       tags: [Templates]
       description: >-
         Builds, and for a template that needs it signs, the Domain Connect
-        apply link for a domain. Needs an API key or a widget token. When the
-        setting `apply_url_ownership` is on for the workspace (it is off by
-        default), the link is built only for a domain that has a connection in
-        the caller's workspace, the domain itself or a parent of it, and
-        otherwise answers `403` `domain_not_in_workspace`; each workspace may
-        ask for 60 links at once and 30 a minute after that, past which it
-        answers `429` `rate_limited` with `Retry-After`.
-      security: []
+        apply link for a domain. Needs an API key or a widget token minted
+        with scope `app`; an end user's connect token answers `403`
+        `forbidden`. The link is built only for a domain that has a connection
+        in the caller's workspace, the domain itself or a parent of it (for a
+        token minted with scope `app`, in its application), and otherwise
+        answers `403` `domain_not_in_workspace`; each workspace may ask for 60
+        links at once and 30 a minute after that, past which it answers `429`
+        `rate_limited` with `Retry-After`.
+      security:
+        - apiKey: []
+        - widgetJWT: []
       parameters:
         - { name: serviceId, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -6786,6 +6789,7 @@ paths:
                 properties:
                   apply_url: { type: string, format: uri }
         '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }

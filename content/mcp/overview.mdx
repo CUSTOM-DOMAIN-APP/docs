@@ -23,8 +23,9 @@ you pick, and says when it has signed in (see
 [MCP: drive it from an agent](/docs/mcp/get-started#set-up-an-agent-from-the-welcome)). The [agent skill](/docs/agents/skills) teaches an agent the safe
 way to use the tools below.
 
-The server reports itself as `customdomain-mcp`, version `0.7.0` (protocol
-revision `2025-06-18`), and advertises only the `tools` capability.
+The server reports itself as `customdomain-mcp`, version `0.8.0`. It answers
+with protocol revision `2025-11-25`, or `2025-06-18` when the client asks for
+that one, and advertises only the `tools` capability.
 
 ## Tools
 
@@ -59,7 +60,7 @@ never inject them. Each tool needs one scope (see below).
 | `use-saved-access` | `{ connectionId, accountId, confirm }` | `domains:connect` | Write a connected domain's records with a saved key and link the key to the domain, so later repairs and the removal use it. It changes the domain's live DNS through the person's own account at their provider: ask the person first and send `confirm: true` (without it nothing is sent), with an `accountId` that `find-saved-access` listed for the same connection. You supply no records. Answers `status` `connected` (written, so poll `check-connection-status`) or `already` (the domain was already serving and is linked with no write). Failures: `saved_access_not_usable` (that key cannot act for this domain: call `find-saved-access` again) and `saved_access_write_failed` (the provider refused the write: nothing was linked and the key's access is as it was, but a provider that writes one record set at a time may have changed some of the domain's records before it failed; `details` has the provider's words). The use is in the audit log as `agent.acted` ("used a saved key") under the agent's grant once whenever the records were written, the key linked or the write failed at the provider; a use refused before anything was sent leaves no row. |
 | `get-widget-setup` | `{ applicationId? }` | `domains:read` | Show a developer how to embed the CustomDomain™ widget in their own product: the `customdomain-js` install command, the server step that gets a widget token for the browser, and the browser snippet. Pass `applicationId` to write it into the snippets; without it the docs' placeholder is used. Read only. |
 | `list-applications` | `{}` | `app:read` | List the workspace's applications: id, name, environment, sandbox, connect target, DNS hosting setting and creation time. Read only. |
-| `get-application` | `{ applicationId }` | `app:read` | Get one application and its settings. Read only. |
+| `get-application` | `{ applicationId }` | `app:read` | Get one application of the workspace by id: name, environment, sandbox, connect target, DNS hosting setting and whether end users may save a provider key. Read only. |
 | `create-application` | `{ name, environment?, sandbox? }` | `app:write` | Create an application. The result carries its client secret, shown this once; store it in your server's environment right away. |
 | `update-application` | `{ applicationId, name?, dnsHostingMode?, dnsHostingTarget?, endUserSavedAccess? }` | `app:write` | Change an application's name, its DNS hosting offer (`off`, `offer` or `prefer`) and whether end users may save a provider key. Fields left out keep their value. |
 | `get-connect-target` | `{ applicationId }` | `app:read` | Read where an application's domains point: the CustomDomain™ edge, or your own servers with a CNAME target and IPv4 addresses for root domains. Read only. |
@@ -231,10 +232,13 @@ Three refusals happen before a tool runs:
 - A call with a missing or malformed argument (for example no `confirm` on
   `disconnect-domain`, a `confirm_domain` on `create-domain-order` that does
   not repeat `domain`, or an `add-email` or `forward-domain` value of the wrong
-  shape, such as an IP address for `mxHost`) gets the JSON-RPC error `-32602`,
-  which names the argument. An unknown tool is `-32601`.
-- A token without the tool's scope gets the JSON-RPC error `-32003`,
-  `insufficient_scope`, which names the scope it needed.
+  shape, such as an IP address for `mxHost`) gets a failed tool result
+  (`isError: true`) with `error` `invalid_params`, and its `message` names the
+  argument. A call to a tool that does not exist, or a `tools/call` with no tool
+  name, is a JSON-RPC error instead (`-32601` and `-32602`).
+- A token without the tool's scope gets a failed tool result (`isError: true`)
+  with `error` `insufficient_scope`. Its `message` and `details.required_scope`
+  name the scope it needed.
 - A caller over its tool call limit gets `rate_limited` with
   `retryAfterSeconds`, and the call never reaches the control plane. The limit is
   5 calls a second with bursts of 20 (`MCP_TENANT_RPS`, `MCP_TENANT_BURST`; 0
