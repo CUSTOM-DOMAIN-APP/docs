@@ -287,7 +287,7 @@ The server binary (`cmd/mcp`) speaks two transports, selected with `-transport`:
   per line. This is what a locally launched host (or `mcp-remote`) uses when it
   runs the server as a subprocess. It authenticates with a single static
   control plane credential (`-bearer`, or the `CUSTOMDOMAIN_API_TOKEN` environment
-  variable, with the older `JUSTEASY_API_TOKEN` as a fallback).
+  variable).
 - **`http`**: a Streamable HTTP style endpoint. These are all of its routes:
 
   | Route | Purpose |
@@ -321,8 +321,8 @@ curl -X POST https://mcp.customdomain.ai/token \
 # → { "access_token": "eyJ…", "token_type": "Bearer", "expires_in": 900 }
 ```
 
-`expires_in` is what is left of the token's life, in seconds: 900 (15 minutes,
-the control plane's `JUSTEASY_TOKEN_TTL`) for a new token. The server keeps the
+`expires_in` is what is left of the token's life, in seconds: 900 (15 minutes)
+for a new token. The server keeps the
 token it minted for a client id and secret and hands the same one back, with the
 seconds it has left, until a minute before it expires; the next request after
 that mints a new one. Mint again when it runs out.
@@ -394,7 +394,6 @@ The `http` transport reads these (flags shown; each has an env alias):
 | `-link-base` / `MCP_LINK_BASE` | Console URL prefix for guided DNS fallback links. |
 | `-preferred-registrar` / `MCP_PREFERRED_REGISTRAR` | Registrar tried first during order resolution. |
 | `-purchase-authz-url/-user/-pass` / `MCP_PURCHASE_AUTHZ_*` | The fail closed [purchase authorization callback](#purchase-authorization-callback). Unset means purchases are denied. |
-| `JUSTEASY_MCP_USAGE_KEY` | Turns on usage recording to the control plane (`CUSTOMDOMAIN_MCP_USAGE_KEY` is read first; `MCP_USAGE_INGEST_KEY` still works as a fallback). Unset leaves it off. |
 | `-allowed-origins` / `MCP_ALLOWED_ORIGINS` | Browser origins (`scheme://host[:port]`, comma separated) allowed to call `/mcp` besides the `-public-base` origin. A request from any other `Origin` gets `403`; one with no `Origin` is unaffected. There is no wildcard, and an entry that is not an origin stops the server at start. |
 | `-insecure` / `MCP_INSECURE=1` | Serve `/mcp` without Bearer auth. **Local development only:** the server refuses to start with it unless `-addr` is a loopback address (such as `127.0.0.1:8080` or `localhost:8080`), and never when `SENTRY_ENVIRONMENT` says production. |
 
