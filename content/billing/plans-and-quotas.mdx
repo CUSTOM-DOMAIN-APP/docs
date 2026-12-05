@@ -1,10 +1,19 @@
 ---
-title: "Plans and quotas"
+title: "Billing and usage"
 icon: CreditCard
-metaTitle: "Plans & quotas | CustomDomain docs"
+metaTitle: "Billing and usage | CustomDomain docs"
 description: "Plans, trials, usage and how billing works."
 metaDescription: "The plan catalog and entitlements, trials and subscriptions, how metered monthly domain usage and quotas work, and how Stripe checkout and the portal fit in."
 ---
+
+## In the console [#in-the-console]
+
+**Billing** is one page. It shows your plan and this month's usage, the card on
+file and your latest five invoices. Choose **Change plan** to switch, or
+**Invoices** for the full list. A workspace with no plan sees the plans on the
+same page. Members, who cannot open Billing, see their counts on **Usage**.
+
+<OpenInConsole to="/app/billing" label="Open Billing in console" />
 
 ## Plans
 
@@ -28,7 +37,7 @@ An unentitled tenant gets `402 plan_upgrade_required`.
 `Connect` is included on every plan and needs no gate.
 `Monitor` is listed as an entitlement on Premium and Enterprise, but nothing enforces it.
 Every connection that has `monitor` on (the default) is monitored, on every plan.
-The deployment-level `MONITOR_ALERTS_ENABLED` flag governs alert delivery for everyone.
+Drift alerts are delivered only where they are switched on for the service.
 
 | Plan | Price | Domains / year (sold) | Enforced allowance | Refused at quota? | Entitlements | Motion |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -42,6 +51,57 @@ Prices and the domain columns above are transcribed from `GET /v1/plans`
 (`price_cents`, `domains_per_year`, and `quota` over `quota_window_months`). If
 this table and that endpoint ever disagree, the endpoint is right and this page
 is stale.
+
+### What each plan includes
+
+{/* catalog:plans-table */}
+
+| Feature | Starter | Startup | Growth | Premium | Enterprise |
+| --- | --- | --- | --- | --- | --- |
+| **Connect** |  |  |  |  |  |
+| [Widget](/docs/widget-sdk/overview) | Yes | Yes | Yes | Yes | Yes |
+| [Automatic setup](/docs/connect-flow/overview) | Yes | Yes | Yes | Yes | Yes |
+| [Add the records by hand](/docs/dns/bring-your-own-records) | Yes | Yes | Yes | Yes | Yes |
+| [Domain providers](/docs/dns/providers) | Yes | Yes | Yes | Yes | Yes |
+| [Root domains and subdomains](/docs/dns/root-domains) | Yes | Yes | Yes | Yes | Yes |
+| [Email records](/docs/dns/email-dns) | Yes | Yes | Yes | Yes | Yes |
+| [Reconnect and remove](/docs/connect-flow/offboarding) | Yes | Yes | Yes | Yes | Yes |
+| [Saved access](/docs/connect-flow/provider-accounts) | Yes | Yes | Yes | Yes | Yes |
+| **Build** |  |  |  |  |  |
+| [Keys](/docs/authentication/overview) | Yes | Yes | Yes | Yes | Yes |
+| [Install](/docs/quickstart/terminal) | Yes | Yes | Yes | Yes | Yes |
+| [Widget tokens](/docs/authentication/widget-tokens) | Yes | Yes | Yes | Yes | Yes |
+| [Sandbox](/docs/build/sandbox) | Yes | Yes | Yes | Yes | Yes |
+| [API](/docs/build/api) | Yes | Yes | Yes | Yes | Yes |
+| [Webhooks](/docs/webhooks/overview) | Yes | Yes | Yes | Yes | Yes |
+| [AI tools](/docs/mcp/overview) | Yes | Yes | Yes | Yes | Yes |
+| [Auto-install](/docs/quickstart/terminal) | Yes | Yes | Yes | Yes | Yes |
+| **Design** |  |  |  |  |  |
+| [Branding](/docs/widget-sdk/reference) | Yes | Yes | Yes | Yes | Yes |
+| [Languages](/docs/widget-sdk/reference) | Yes | Yes | Yes | Yes | Yes |
+| [Native](/docs/widget-sdk/installation-and-embed) | Yes | Yes | Yes | Yes | Yes |
+| [White label](/docs/widget-sdk/reference) | No | No | No | No | Yes |
+| **Serve** |  |  |  |  |  |
+| [Routing](/docs/guides/hosting-modes) | Yes | Yes | Yes | Yes | Yes |
+| [Serving and HTTPS](/docs/connect-flow/certificates) | No | No | Yes | Yes | Yes |
+| [Secure sign-in](/docs/guides/secure-sign-in) | No | No | Yes | Yes | Yes |
+| [Forwarding](/docs/connect-flow/forwarding) | No | No | Yes | Yes | Yes |
+| **Analytics** |  |  |  |  |  |
+| [Connections](/docs/concepts/connections) | Yes | Yes | Yes | Yes | Yes |
+| [Domains](/docs/connect-flow/verify-and-go-live) | Yes | Yes | Yes | Yes | Yes |
+| [Funnel](/docs/user-journeys) | Yes | Yes | Yes | Yes | Yes |
+| [Traffic](/docs/connect-flow/certificates) | No | No | Yes | Yes | Yes |
+| [Monitoring](/docs/connect-flow/monitoring) | No | No | No | Yes | Yes |
+| [Notifications](/docs/guides/notifications) | Yes | Yes | Yes | Yes | Yes |
+| **Workspace** |  |  |  |  |  |
+| [Applications](/docs/concepts/applications) | Yes | Yes | Yes | Yes | Yes |
+| [Team and roles](/docs/guides/team-and-roles) | Yes | Yes | Yes | Yes | Yes |
+| [Billing and usage](/docs/billing/plans-and-quotas) | Yes | Yes | Yes | Yes | Yes |
+| [Single sign-on](/docs/guides/single-sign-on) | No | No | No | No | No |
+| [Audit history](/docs/guides/audit-log) | No | No | No | No | No |
+| [API access](/docs/build/api) | Yes | Yes | Yes | Yes | Yes |
+
+{/* /catalog:plans-table */}
 
 **Starter replaced the Free plan on 2026-09-29.** `free` is retired.
 No new workspace is put on it, `GET /v1/plans` no longer lists it, and Checkout refuses it.
@@ -63,17 +123,11 @@ calendar month, and the quota gate compares a count against the plan's
   **50 in any one month**. Ceiling division means the annualized entitlement
   never shrinks below what was sold.
 
-> **Whether that monthly number *blocks* takes both a plan property and a deployment switch.**
+> **Whether that monthly number *blocks* depends on the plan and on the deployment.**
 > The plan property is `hard_cap`, and it is `true` only on `starter` (and the retired `free`).
 > See [Overage](#overage) for why no larger tier is ever refused.
-> The switch is `BILLING_ENFORCE_QUOTA`.
-> `infra/docker-compose.prod.yml` ships it defaulted to `0`, so the hosted service only meters and refuses nothing at quota.
-> `1` turns enforcement on.
-> Both must hold.
-> The gate also fails **open** by design, even when enabled.
-> A billing lookup error allows the connect, instead of blocking a customer during a billing outage.
-> The gate is `enforceQuota` in `services/control-plane/internal/api/billing.go`.
-> The billing service applies the same `hard_cap` rule in `ConnectDomain`, so the two cannot disagree.
+> Read `quota_enforced` on the usage response to see whether a refusal is possible right now.
+> A billing lookup error never blocks a customer from connecting.
 
 All of these are published on `GET /v1/plans` (`domains_per_year`,
 `domains_per_month`, `quota` and `quota_window_months`). `GET /v1/billing/usage`
@@ -93,13 +147,12 @@ It strips any `whiteLabel` branding from the resumed session unless the tenant i
 The flow itself still works, and falls back to default, unbranded styling.
 See [Widget SDK reference](/docs/widget-sdk/reference#white-label-configuration).
 
-> **Not included, despite older copy:** **SSO** and **SCIM** are *not* built, and no tier grants them.
-> No `/scim/v2/*` endpoint exists.
-> The console's authentication supports email and password, optional Google and GitHub sign-in, and WebAuthn passkeys.
-> There is no SAML or OIDC provider.
+> **Not included:** **SCIM** is not built, and no `/scim/v2/*` endpoint exists.
+> **Single sign-on** is set up in the console: see [Single sign-on](/docs/guides/single-sign-on) for the plan it needs.
+> The console also supports email and password, optional Google and GitHub sign-in, and WebAuthn passkeys.
 > **Monitor** is DNS *record drift* detection only.
 > Nothing probes a domain or origin for reachability, status code or latency, so there is no uptime monitoring.
-> Drift alerts are also off unless the deployment sets `MONITOR_ALERTS_ENABLED` (see [Webhooks](/docs/webhooks/overview)).
+> Drift alerts are delivered only where they are switched on for the service (see [Webhooks](/docs/webhooks/overview)).
 
 ## Subscriptions and trials
 
@@ -353,7 +406,7 @@ omitted entirely on an unlimited plan.
 
 `hard_cap` is the plan's refusal policy, and it is `true` only on `starter`.
 `quota_enforced` reports whether a `402` is actually possible **right now**.
-It needs `hard_cap` *and* the deployment's `BILLING_ENFORCE_QUOTA`, and a client cannot see the second.
+It needs `hard_cap` *and* enforcement to be on for the deployment.
 On every larger tier, `quota_enforced` is `false` at any usage.
 The example above is a `growth` tenant at 412 used against a quota of 50.
 It reads `at_limit` and `quota_enforced: false`, and nothing is refused.

@@ -18,6 +18,13 @@ export const CONSOLE_PATHS = [
   "/app/domains",
   "/app/embed",
   "/app/embed?tab=preview",
+  "/app/embed?tab=ways",
+  "/app/accounts/customers",
+  "/app/analytics/providers",
+  "/app/keys/guides",
+  "/app/integrate",
+  "/app/notifications",
+  "/app/design/native",
   "/app/analytics/traffic",
   "/app/mcp",
   "/app/build/sandbox",
@@ -44,7 +51,7 @@ export const CONSOLE_PATHS = [
 
 export type ConsolePath = (typeof CONSOLE_PATHS)[number];
 
-/** The docs path of the page the reader is on, with no origin, query or anchor ("getting-started/quickstart"). */
+/** The docs path of the page the reader is on, with no origin, query or anchor ("quickstart/terminal"). */
 function docsPage(): string {
   return window.location.pathname.replace(/^\/docs\/?/, "").replace(/\/$/, "");
 }

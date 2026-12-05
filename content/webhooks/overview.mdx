@@ -1,5 +1,5 @@
 ---
-title: Webhook events and delivery
+title: Webhooks
 icon: Webhook
 description: "Receive signed events as connections change."
 metaDescription: "Register HTTPS endpoints to receive signed webhook events as connections progress, with the event catalog, the payload envelope and how delivery retries work."
@@ -51,7 +51,7 @@ An empty `events` array subscribes to all events; `"*"` also matches all.
 Manage endpoints: `GET /v1/webhooks` lists them (secrets omitted; tenant-wide
 with an API key, app-scoped with a widget JWT; `?app_id=` narrows to one
 application) and `DELETE /v1/webhooks/{id}` removes one (204). The tenant-wide list
-leaves out a [Sandbox](/docs/guides/test-mode) application's endpoints unless
+leaves out a [Sandbox](/docs/build/sandbox) application's endpoints unless
 `?app_id=` names it, so a test endpoint is never mistaken for a live one.
 
 ## Event catalog
@@ -103,8 +103,7 @@ delivered, so subscribe only to the events above.
 <Callout title="Which events the hosted service sends">
   The drift events (`domain.record_missing` and `domain.record_restored`) are
   produced by the hourly Monitor sweep, which **delivers** them only where
-  `MONITOR_ALERTS_ENABLED=1`. With the flag off (the hosted default) the sweep
-  still runs in shadow mode but no drift webhooks are sent. `domain.purchased`
+  drift alerts are switched on for the service. Where they are off (the hosted default) no drift webhooks are sent. `domain.purchased`
   (and `purchase.error`) require the Sell purchase path, which is live on the
   hosted service (gated by `SELL_PURCHASE_ENABLED`).
 </Callout>
@@ -218,7 +217,7 @@ Additional conditional fields ride connection events:
 
   The shape is illustrative: the values are made up. `scopes` is left out for a
   provider whose keys have none, as here.
-- `sandbox`: `true` on an event from a [Sandbox](/docs/guides/test-mode)
+- `sandbox`: `true` on an event from a [Sandbox](/docs/build/sandbox)
   application, whose domain is a simulated `.test` name. Real events carry no
   `sandbox` field. Sandbox events are signed and delivered like any other, so
   you can test your receiver end to end, and a receiver that writes to a real
