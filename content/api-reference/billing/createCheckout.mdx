@@ -1,5 +1,5 @@
 ---
-title: Start a Stripe Checkout session for a self-serve plan
+title: Start a checkout session for a self-serve plan
 full: true
 _openapi:
   preload:
@@ -20,7 +20,7 @@ _openapi:
           when its grace ends, so subscribing early never costs a day; anyone
           else is charged today. A workspace that already has a running
           subscription gets `409` (change the plan with `/billing/change-plan`
-          instead). Nothing is granted until Stripe confirms the checkout.
+          instead). Nothing is granted until the billing provider confirms the checkout.
 
 
           Supply EITHER `return_url` (embedded Checkout, the response carries
@@ -29,15 +29,15 @@ _openapi:
 
 
           `promotion_code` is optional: the text a customer typed, at most 64
-          characters (never a Stripe `promo_` id). It is checked here, before
-          Stripe is asked for a session, and only CustomDomain's own codes are
+          characters (never a `promo_` id). It is checked here, before
+          the billing provider is asked for a session, and only CustomDomain's own codes are
           taken (made through the operator console, or limited to this
-          deployment's Stripe products), because a Stripe account can be shared
+          deployment's products), because a billing account can be shared
           with other products. A code that is not CustomDomain's, does not exist
           or is no longer active is a `404`, the same for all three, and no
-          session is created; a CustomDomain code that Stripe will not give this
+          session is created; a CustomDomain code that the billing provider will not give this
           order (a first order only code, a minimum amount) is a `400`. The code
-          becomes the session's one discount, and Stripe's own code field on its
+          becomes the session's one discount, and the provider's own code field on its
           checkout page is never switched on, so a code of another product
           cannot be typed there either. A Checkout Session cannot be given a
           discount after it is created: to add, change or remove a code, start a
@@ -47,7 +47,7 @@ _openapi:
 
           `ui_mode` is optional and picks how the session is shown. Leave it out
           (a `null` or an empty string counts as leaving it out), or send
-          `embedded`, for the behavior from before it existed: Stripe Embedded
+          `embedded`, for the behavior from before it existed: the embedded
           Checkout when `return_url` is set, and the hosted redirect when only
           `success_url` and `cancel_url` are. `elements` is Elements with the
           Checkout Sessions API: the caller renders the whole page (the plan,
@@ -60,7 +60,7 @@ _openapi:
           Stripe.js of that train. The trial, the promotion codes and the card
           up front are the same in every mode. The response's `ui_mode` says
           what was really created (`embedded`, `elements` or `hosted`): an
-          `elements` request answers `embedded` when Stripe could not create an
+          `elements` request answers `embedded` when the billing provider could not create an
           Elements session, so read it before mounting anything. `hosted` is
           only ever an answer, never a request value: a client that keeps the
           response's `ui_mode` must not send it back (the redirect flow is

@@ -6316,10 +6316,10 @@ paths:
   /billing/setup:
     post:
       operationId: startCardSetup
-      summary: Start a Stripe Checkout session to save a payment method
+      summary: Start a checkout session to save a payment method
       tags: [Billing]
       description: >-
-        Opens a Stripe Checkout session in `setup` mode: it saves a card
+        Opens a checkout session in `setup` mode: it saves a card
         WITHOUT charging it. This is the card-on-file flow that agent purchases
         and domain buys draw against later; it is not a plan purchase (see
         `/billing/checkout` for that). Requires `billing:manage` (owners and admins).
@@ -6331,7 +6331,7 @@ paths:
 
         `ui_mode` is optional and picks how the session is shown. Leave it out
         (a `null` or an empty string counts as leaving it out), or send
-        `embedded`, for the behavior from before it existed: Stripe Embedded
+        `embedded`, for the behavior from before it existed: the embedded
         Checkout when `return_url` is set, and the hosted redirect when only
         `success_url` and `cancel_url` are. `elements` is Elements with the
         Checkout Sessions API: the caller renders the whole page and mounts only
@@ -6342,7 +6342,7 @@ paths:
         guide names the exact version), so mount it with a Stripe.js of that
         train. The response's `ui_mode` says what was really created
         (`embedded`, `elements` or `hosted`): an `elements` request answers
-        `embedded` when Stripe could not create an Elements session, so read it
+        `embedded` when the billing provider could not create an Elements session, so read it
         before mounting anything. `hosted` is only ever an answer, never a
         request value: a client that keeps the response's `ui_mode` must not
         send it back (the redirect flow is chosen by sending `success_url` and
@@ -6368,7 +6368,7 @@ paths:
                   enum: [embedded, elements]
                   description: >-
                     How the session is shown. Leave it out (or send null or an
-                    empty string) for Stripe Embedded Checkout when `return_url`
+                    empty string) for the embedded checkout when `return_url`
                     is set and the hosted redirect when only `success_url` and
                     `cancel_url` are. `elements` requires `return_url`. Never
                     send `hosted`: it is only an answer.
@@ -6390,7 +6390,7 @@ paths:
                   ui_mode:
                     type: string
                     enum: [embedded, elements, hosted]
-                    description: How the session was really created. An `elements` request answers `embedded` when Stripe could not create an Elements session.
+                    description: How the session was really created. An `elements` request answers `embedded` when the billing provider could not create an Elements session.
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
@@ -7638,7 +7638,7 @@ paths:
                   billing:
                     type: object
                     properties:
-                      configured: { type: boolean, description: Whether a Stripe key is configured. }
+                      configured: { type: boolean, description: Whether billing is configured. }
                       mode: { type: string, enum: ['test', 'live', ''] }
                       trial_days: { type: integer, description: "The trial a new workspace's first subscription to the default plan starts with (0: no trial)." }
   /billing/usage:
@@ -7667,7 +7667,7 @@ paths:
   /billing/checkout:
     post:
       operationId: createCheckout
-      summary: Start a Stripe Checkout session for a self-serve plan
+      summary: Start a checkout session for a self-serve plan
       tags: [Billing]
       description: >-
         Starts a subscription Checkout for the caller's workspace. Requires
@@ -7679,7 +7679,7 @@ paths:
         when its grace ends, so subscribing early never costs a day; anyone else
         is charged today. A workspace that already has a running subscription
         gets `409` (change the plan with `/billing/change-plan` instead).
-        Nothing is granted until Stripe confirms the checkout.
+        Nothing is granted until the billing provider confirms the checkout.
 
 
         Supply EITHER `return_url` (embedded Checkout, the response carries
@@ -7688,15 +7688,15 @@ paths:
 
 
         `promotion_code` is optional: the text a customer typed, at most 64
-        characters (never a Stripe `promo_` id). It is checked here, before
-        Stripe is asked for a session, and only CustomDomain's own codes are
+        characters (never a `promo_` id). It is checked here, before
+        the billing provider is asked for a session, and only CustomDomain's own codes are
         taken (made through the operator console, or limited to this
-        deployment's Stripe products), because a Stripe account can be shared
+        deployment's products), because a billing account can be shared
         with other products. A code that is not CustomDomain's, does not exist
         or is no longer active is a `404`, the same for all three, and no
-        session is created; a CustomDomain code that Stripe will not give this
+        session is created; a CustomDomain code that the billing provider will not give this
         order (a first order only code, a minimum amount) is a `400`. The code
-        becomes the session's one discount, and Stripe's own code field on its
+        becomes the session's one discount, and the provider's own code field on its
         checkout page is never switched on, so a code of another product cannot
         be typed there either. A Checkout Session cannot be given a discount
         after it is created: to add, change or remove a code, start a new
@@ -7706,7 +7706,7 @@ paths:
 
         `ui_mode` is optional and picks how the session is shown. Leave it out
         (a `null` or an empty string counts as leaving it out), or send
-        `embedded`, for the behavior from before it existed: Stripe Embedded
+        `embedded`, for the behavior from before it existed: the embedded
         Checkout when `return_url` is set, and the hosted redirect when only
         `success_url` and `cancel_url` are. `elements` is Elements with the
         Checkout Sessions API: the caller renders the whole page (the plan, the
@@ -7719,7 +7719,7 @@ paths:
         train. The trial, the promotion codes and the card up front are the same
         in every mode. The response's `ui_mode` says what was really created
         (`embedded`, `elements` or `hosted`): an `elements` request answers
-        `embedded` when Stripe could not create an Elements session, so read it
+        `embedded` when the billing provider could not create an Elements session, so read it
         before mounting anything. `hosted` is only ever an answer, never a
         request value: a client that keeps the response's `ui_mode` must not
         send it back (the redirect flow is chosen by sending `success_url` and
@@ -7738,8 +7738,8 @@ paths:
                 success_url: { type: string, format: uri }
                 cancel_url: { type: string, format: uri }
                 return_url: { type: string, format: uri, description: 'Selects embedded Checkout, or the elements checkout with ui_mode elements.' }
-                ui_mode: { type: string, enum: [embedded, elements], description: 'How the session is shown. Leave it out (or send null or an empty string) for Stripe Embedded Checkout when `return_url` is set and the hosted redirect when only `success_url` and `cancel_url` are. `elements` requires `return_url`. Never send `hosted`: it is only an answer.' }
-                promotion_code: { type: string, maxLength: 64, description: 'A promotion code as a customer types it (never a Stripe `promo_` id). Taken only when it is one of CustomDomain''s own, and then the session''s one discount. Not found, not CustomDomain''s, or no longer active is a `404`.' }
+                ui_mode: { type: string, enum: [embedded, elements], description: 'How the session is shown. Leave it out (or send null or an empty string) for the embedded checkout when `return_url` is set and the hosted redirect when only `success_url` and `cancel_url` are. `elements` requires `return_url`. Never send `hosted`: it is only an answer.' }
+                promotion_code: { type: string, maxLength: 64, description: 'A promotion code as a customer types it (never a `promo_` id). Taken only when it is one of CustomDomain''s own, and then the session''s one discount. Not found, not CustomDomain''s, or no longer active is a `404`.' }
       responses:
         '200':
           description: Checkout session
@@ -7751,7 +7751,7 @@ paths:
                   id: { type: string }
                   url: { type: string, description: Hosted Checkout URL (redirect flow). }
                   client_secret: { type: string, description: Client secret to mount the embedded or elements checkout with. }
-                  ui_mode: { type: string, enum: [embedded, elements, hosted], description: 'How the session was really created. An `elements` request answers `embedded` when Stripe could not create an Elements session.' }
+                  ui_mode: { type: string, enum: [embedded, elements, hosted], description: 'How the session was really created. An `elements` request answers `embedded` when the billing provider could not create an Elements session.' }
                   trial_days: { type: integer, description: 'Trial length, when the checkout starts one by days.' }
                   trial_end: { type: [string, 'null'], format: date-time, description: 'When the trial ends, when it ends at a fixed time (the grace end).' }
                   first_charge_at: { type: string, format: date-time, description: 'When the card is first charged, when there is a trial.' }
@@ -7764,12 +7764,12 @@ paths:
   /billing/portal:
     post:
       operationId: createPortalSession
-      summary: Open a Stripe Billing Portal session
+      summary: Open a billing portal session
       tags: [Billing]
       description: >-
-        Opens the Stripe Billing Portal (invoices, the card, cancellation) for
+        Opens the billing portal (invoices, the card, cancellation) for
         the caller's workspace. Requires `billing:manage` (owners and admins)
-        and a Stripe customer (a completed checkout). `flow` deep-links into one
+        and a billing customer (a completed checkout). `flow` deep-links into one
         task: `payment_method_update` (the "update your card" link of a payment
         failure email) or `subscription_cancel`.
       security:
@@ -8800,7 +8800,7 @@ paths:
       operationId: listBillingInvoices
       summary: The workspace's recent invoices (owners and admins)
       tags: [Billing]
-      description: Read from Stripe, newest first. Requires `billing:manage`.
+      description: Read from the billing provider, newest first. Requires `billing:manage`.
       security:
         - apiKey: []
       responses:
@@ -8851,10 +8851,10 @@ paths:
       summary: Record a completed plan checkout now (owners and admins)
       tags: [Billing]
       description: >-
-        Called when Stripe returns the browser from a completed Checkout, so the
-        subscription is recorded at once instead of when Stripe's
-        `checkout.session.completed` event arrives. The session is read from
-        Stripe, never trusted from the caller: it must belong to the caller's
+        Called when the billing provider returns the browser from a completed Checkout, so the
+        subscription is recorded at once instead of when the provider's
+        completion event arrives. The session is read from
+        the billing provider, never trusted from the caller: it must belong to the caller's
         workspace (another workspace's session is a `404`) and be complete and
         paid (a trial's "no payment required" counts); otherwise `confirmed` is
         false and nothing changes. A paid second checkout for a workspace whose
@@ -8895,7 +8895,7 @@ paths:
       summary: Move a running subscription to another self-serve plan
       tags: [Billing]
       description: >-
-        Swaps the price of the workspace's running Stripe subscription (Stripe
+        Swaps the price of the workspace's running subscription (the billing provider
         prorates the difference). Self-serve plans only; a workspace without a
         running subscription gets `409` and subscribes through
         `/billing/checkout`. Requires `billing:manage`.
@@ -8929,9 +8929,9 @@ paths:
         Applies a promotion code, as a customer types it, to the workspace's
         running subscription (a new subscription takes a code as
         `promotion_code` on `POST /billing/checkout`). A code is accepted only when it belongs to this
-        deployment, because a Stripe account can be shared with other products:
+        deployment, because a billing account can be shared with other products:
         it was created through the operator console, or its coupon is limited
-        to this deployment's Stripe products. An unknown, inactive or foreign
+        to this deployment's products. An unknown, inactive or foreign
         code is a `404`. Requires `billing:manage`.
       security:
         - apiKey: []
@@ -11010,7 +11010,7 @@ paths:
       tags: [Registrar]
       description: >-
         Authorizes payment (manual capture) for a domain at the retail price.
-        Returns a Stripe checkout session whose `client_secret` drives the
+        Returns a checkout session whose `client_secret` drives the
         embedded payment element. The domain is registered only after payment
         completes via `POST /v1/registrar/fulfill`; the card is captured strictly
         after the registrar settles, so a failed registration never charges the
@@ -11019,7 +11019,7 @@ paths:
 
         `ui_mode` is optional and picks how the payment is shown. Leave it out
         (a `null` or an empty string counts as leaving it out), or send
-        `embedded`, for Stripe Embedded Checkout. `elements` is Elements with the
+        `embedded`, for the embedded checkout. `elements` is Elements with the
         Checkout Sessions API: the caller renders the page and mounts only
         Stripe's Payment Element with the returned `client_secret`, so the page
         can wear its own theme; the session is created on a Stripe API version
@@ -11028,7 +11028,7 @@ paths:
         capturing after registration works the same in both. The response's
         `ui_mode` says what was really created (`embedded` or `elements`; a
         domain payment has no redirect flow, so it is never `hosted`): an
-        `elements` request answers `embedded` when Stripe could not create an
+        `elements` request answers `embedded` when the billing provider could not create an
         Elements session, so read it before mounting anything. Any other
         `ui_mode`, `hosted` included, is a 400.
       security:
@@ -11053,7 +11053,7 @@ paths:
                 ui_mode: { type: string, enum: [embedded, elements], default: embedded, description: 'How the payment is shown. Leave it out (or send null or an empty string) for embedded: a domain payment has no redirect flow. Never send `hosted`.' }
       responses:
         '200':
-          description: Stripe checkout session (embedded or elements)
+          description: Checkout session (embedded or elements)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CheckoutSession' }
@@ -11069,7 +11069,7 @@ paths:
       tags: [Registrar]
       description: >-
         Verifies the session, registers the domain, captures the charge, and
-        auto-connects the domain. Idempotent per session id (the Stripe webhook
+        auto-connects the domain. Idempotent per session id (the billing provider's webhook
         drives the same path server-side, so a closed tab never strands a paid
         session). `201` on first fulfillment, `200` on an idempotent replay.
         Exactly one caller fulfills a session: the first to claim its order
@@ -11686,7 +11686,7 @@ components:
         Refused because of the workspace's billing. `billing_required`: the
         workspace has no active or trialing subscription (a new workspace that
         has not started its trial, a Free workspace past its grace period, a
-        comp that ended, or a subscription Stripe marked unpaid or canceled). It
+        comp that ended, or a subscription the billing provider marked unpaid or canceled). It
         stops a new connection, the start of a domain purchase and the first live
         credential (an application, an API key or a rotated client secret).
         Domains already connected keep working, and an owner or admin sets up
@@ -12232,8 +12232,8 @@ components:
       type: string
       description: >-
         A workspace's billing state, evaluated from its record and the clock.
-        `trialing` and `active` are a running Stripe subscription; `past_due`
-        is a failed payment Stripe is still retrying (nothing is refused);
+        `trialing` and `active` are a running subscription; `past_due`
+        is a failed payment the billing provider is still retrying (nothing is refused);
         `grace` is a legacy Free workspace (or an operator extension) inside its
         grace period; `legacy_free` is a Free workspace whose grace has not
         started; `comped` is an operator comp; `blocked` and `canceled` refuse
@@ -12324,7 +12324,7 @@ components:
         attention: { type: boolean }
         setup_required: { type: boolean }
         days_left: { type: integer }
-        price_cents: { type: integer, description: 'What the workspace pays per month (the Stripe amount, else the catalog price).' }
+        price_cents: { type: integer, description: 'What the workspace pays per month (the billed amount, else the catalog price).' }
         currency: { type: string }
         trial_ends_at: { type: [string, 'null'], format: date-time }
         grace_started_at: { type: [string, 'null'], format: date-time }
@@ -12379,7 +12379,7 @@ components:
             period_end: { type: string, format: date-time, description: The end of the current month. }
         payment_method:
           type: [object, 'null']
-          description: 'The payment method the workspace is charged on, or null when Stripe holds none. A card has its brand, last four digits and expiry, and names the wallet when it was paid through Apple Pay or Google Pay. A Link account has the email of the account (Stripe never shows the card behind it). Cash App Pay has only its type.'
+          description: 'The payment method the workspace is charged on, or null when the billing provider holds none. A card has its brand, last four digits and expiry, and names the wallet when it was paid through Apple Pay or Google Pay. A Link account has the email of the account (the card behind it is never shown). Cash App Pay has only its type.'
           properties:
             type: { type: string, enum: [card, link, cashapp] }
             brand: { type: string }
@@ -12393,7 +12393,7 @@ components:
       properties:
         id: { type: string }
         number: { type: string }
-        status: { type: string, description: 'Stripe invoice status: draft, open, paid, uncollectible or void.' }
+        status: { type: string, description: 'Invoice status: draft, open, paid, uncollectible or void.' }
         amount_due_cents: { type: integer }
         amount_paid_cents: { type: integer }
         currency: { type: string }
@@ -12540,7 +12540,7 @@ components:
         expires_at: { type: [string, 'null'], format: date-time }
         first_time_transaction: { type: boolean }
         created_at: { type: [string, 'null'], format: date-time }
-        created_here: { type: boolean, description: Created from the owner dashboard (as opposed to elsewhere on the shared Stripe account). }
+        created_here: { type: boolean, description: Created from the owner dashboard (as opposed to elsewhere on the shared billing account). }
     SetupType:
       type: string
       description: How a connection reaches live.
@@ -15633,7 +15633,7 @@ components:
         mode:
           type: string
           enum: ['test', 'live', '']
-          description: The Stripe key mode the control plane is running against; empty when billing is unconfigured.
+          description: The billing mode the control plane is running against; empty when billing is unconfigured.
         plan: { $ref: '#/components/schemas/PlanId' }
         plan_name: { type: string, description: 'The plan''s display name, e.g. `Growth`.' }
         quota:
@@ -15704,8 +15704,8 @@ components:
           description: >-
             `quota - quota_used`, floored at `0`. Omitted entirely on an unlimited
             plan, where no remainder is meaningful.
-        status: { type: string, description: 'Subscription status mirrored from Stripe, e.g. `active`, `past_due` (empty for a workspace that has not subscribed). Owners and admins only.' }
-        has_billing_account: { type: boolean, description: '`true` when a Stripe customer exists for the org, i.e. the billing portal is available. Owners and admins only.' }
+        status: { type: string, description: 'Subscription status mirrored from the billing provider, e.g. `active`, `past_due` (empty for a workspace that has not subscribed). Owners and admins only.' }
+        has_billing_account: { type: boolean, description: '`true` when a billing customer exists for the org, i.e. the billing portal is available. Owners and admins only.' }
         billing_state: { $ref: '#/components/schemas/BillingState' }
     WebhookEndpoint:
       type: object
@@ -15840,16 +15840,16 @@ components:
         message: { type: string }
     CheckoutSession:
       type: object
-      description: A Stripe Checkout session for the embedded or elements payment form.
+      description: A checkout session for the embedded or elements payment form.
       required: [id]
       properties:
         id: { type: string, examples: [cs_test_123] }
         url: { type: string, format: uri, description: hosted checkout URL (unused for embedded and elements sessions). }
-        client_secret: { type: string, description: mount Stripe Embedded Checkout or the elements checkout with this. }
+        client_secret: { type: string, description: mount the embedded checkout or the elements checkout with this. }
         ui_mode:
           type: string
           enum: [embedded, elements]
-          description: How the session was really created. An `elements` request answers `embedded` when Stripe could not create an Elements session. A domain payment has no redirect flow, so it is never `hosted`.
+          description: How the session was really created. An `elements` request answers `embedded` when the billing provider could not create an Elements session. A domain payment has no redirect flow, so it is never `hosted`.
     SellOrderView:
       type: object
       description: >-

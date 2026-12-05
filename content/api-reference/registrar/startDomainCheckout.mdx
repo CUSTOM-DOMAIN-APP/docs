@@ -12,7 +12,7 @@ _openapi:
     contents:
       - content: >-
           Authorizes payment (manual capture) for a domain at the retail price.
-          Returns a Stripe checkout session whose `client_secret` drives the
+          Returns a checkout session whose `client_secret` drives the
           embedded payment element. The domain is registered only after payment
           completes via `POST /v1/registrar/fulfill`; the card is captured
           strictly after the registrar settles, so a failed registration never
@@ -22,7 +22,7 @@ _openapi:
 
           `ui_mode` is optional and picks how the payment is shown. Leave it out
           (a `null` or an empty string counts as leaving it out), or send
-          `embedded`, for Stripe Embedded Checkout. `elements` is Elements with
+          `embedded`, for the embedded checkout. `elements` is Elements with
           the Checkout Sessions API: the caller renders the page and mounts only
           Stripe's Payment Element with the returned `client_secret`, so the
           page can wear its own theme; the session is created on a Stripe API
@@ -31,7 +31,7 @@ _openapi:
           and capturing after registration works the same in both. The
           response's `ui_mode` says what was really created (`embedded` or
           `elements`; a domain payment has no redirect flow, so it is never
-          `hosted`): an `elements` request answers `embedded` when Stripe could
+          `hosted`): an `elements` request answers `embedded` when the billing provider could
           not create an Elements session, so read it before mounting anything.
           Any other `ui_mode`, `hosted` included, is a 400.
 ---

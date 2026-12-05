@@ -1,5 +1,5 @@
 ---
-title: Start a Stripe Checkout session to save a payment method
+title: Start a checkout session to save a payment method
 full: true
 _openapi:
   preload:
@@ -11,7 +11,7 @@ _openapi:
     headings: []
     contents:
       - content: >-
-          Opens a Stripe Checkout session in `setup` mode: it saves a card
+          Opens a checkout session in `setup` mode: it saves a card
           WITHOUT charging it. This is the card-on-file flow that agent
           purchases and domain buys draw against later; it is not a plan
           purchase (see `/billing/checkout` for that). Requires `billing:manage`
@@ -24,7 +24,7 @@ _openapi:
 
           `ui_mode` is optional and picks how the session is shown. Leave it out
           (a `null` or an empty string counts as leaving it out), or send
-          `embedded`, for the behavior from before it existed: Stripe Embedded
+          `embedded`, for the behavior from before it existed: the embedded
           Checkout when `return_url` is set, and the hosted redirect when only
           `success_url` and `cancel_url` are. `elements` is Elements with the
           Checkout Sessions API: the caller renders the whole page and mounts
@@ -35,7 +35,7 @@ _openapi:
           (the billing guide names the exact version), so mount it with a
           Stripe.js of that train. The response's `ui_mode` says what was really
           created (`embedded`, `elements` or `hosted`): an `elements` request
-          answers `embedded` when Stripe could not create an Elements session,
+          answers `embedded` when the billing provider could not create an Elements session,
           so read it before mounting anything. `hosted` is only ever an answer,
           never a request value: a client that keeps the response's `ui_mode`
           must not send it back (the redirect flow is chosen by sending
