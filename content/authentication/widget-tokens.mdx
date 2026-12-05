@@ -62,7 +62,7 @@ curl -X POST https://api.customdomain.ai/v1/tokens \
 | `404` | `application_id` is not an application of the key's workspace. |
 
 Keys used with the console's older endpoint,
-`POST https://app.customdomain.ai/api/widget-token`, keep working there.
+`POST https://app.customdomain.ai/api/widget-token`, work there when the key may mint tokens.
 - Creating a key needs a card on file (the workspace's 14 day free trial; nothing
   is charged until it ends). Without one, **Create key** and
   `POST /v1/applications/{id}/keys` answer `402 billing_required`: an owner or
@@ -75,15 +75,14 @@ That older endpoint answers with these errors:
 | --- | --- | --- |
 | `401` | `unauthorized` | The `Authorization: Bearer` key is missing, revoked or not accepted. |
 | `403` | `no_application` | The key's workspace has no applications. |
-| `403` | `forbidden` | `application_id` belongs to another workspace. |
-| `503` | `no_widget_credentials` | The application was not created in the console, so the console has no secret for it. Mint with `POST /v1/tokens` and that application's client secret instead. |
-| `500` | `unseal_failed` | The console could not open its stored copy of the secret. Try again, then contact support. |
+| `403` | `forbidden` | The key may not mint tokens for that application. |
+| `429` | `rate_limited` | Too many requests. Wait a moment and try again. |
 | `502` | `mint_failed` | The token service did not return a token. Try again shortly. |
 
 The console keeps each console-created application's client secret sealed and
-uses it for the older endpoint, the widget preview and **Try it live**. **Do not
-rotate that secret** (`POST /v1/applications/{id}/client-secret:rotate`): the
-console's copy is not updated, so all three stop working for that application.
+uses it for the widget preview and **Try it live**. **Do not rotate that
+secret** (`POST /v1/applications/{id}/client-secret:rotate`): the console's copy
+is not updated, so both stop working for that application.
 
 ## With the client secret (`/v1/tokens`)
 
