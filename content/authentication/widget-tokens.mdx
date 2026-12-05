@@ -13,7 +13,7 @@ created:
 
 | How the application was created | You have | Mint with |
 | --- | --- | --- |
-| **You signed up in the console** (most customers; every console signup gets an application) | An API key from **API & SDK**. The console never shows you the application's client secret. | [`POST /v1/tokens`](#with-an-api-key-console-accounts) with `Authorization: Bearer <API key>` |
+| **You signed up in the console** (most customers; every console signup gets an application) | An API key from **Keys**. The console never shows you the application's client secret. | [`POST /v1/tokens`](#with-an-api-key-console-accounts) with `Authorization: Bearer <API key>` |
 | **The application was created over the API** (`POST /v1/applications`, or `tenants:provision`) | The `client_secret` in that creation response | [`POST /v1/tokens`](#with-the-client-secret-v1tokens) with the secret in the body |
 
 The **Install** tab on the console's **Widget** page generates code for both. Its
@@ -24,7 +24,7 @@ An API key and a client secret are different credentials. Do not swap them:
 | | API key | Application client secret |
 | --- | --- | --- |
 | Looks like | `cd_live_` or `cd_test_` plus 32 hex characters (older keys: `sk_live_` / `sk_test_`) | `sk_` plus 32 hex characters |
-| Where you get it | **API & SDK**: the workspace's default key at the top (owners can view it any time), or **Create key** (admins and owners; shown once). | The response of `POST /v1/applications` (shown once). A console-created application never shows it. |
+| Where you get it | **Keys**: the workspace's default key at the top (owners can view it any time), or **Create key** (admins and owners; shown once). | The response of `POST /v1/applications` (shown once). A console-created application never shows it. |
 | Sent as | `Authorization: Bearer …` (also to `POST /v1/tokens`) | `client_secret` in the body of `POST /v1/tokens` |
 | What it does | Calls the API for your whole workspace | Mints widget tokens for one application, nothing else |
 
@@ -35,7 +35,7 @@ instead. In `client_secret`, `POST /v1/tokens` answers `401` with
 
 ## With an API key from the console [#with-an-api-key-console-accounts]
 
-Create a key on the console's **API & SDK** page with **Create key**, keep it in
+Create a key on the console's **Keys** page with **Create key**, keep it in
 an environment variable on your server, and send it as the bearer to
 `POST /v1/tokens`, with no `client_secret`:
 

@@ -4,9 +4,7 @@ description: "The credentials CustomDomain™ accepts and what each one can do."
 metaDescription: "The four credential types (API keys, widget JWTs, agent tokens and operator secrets), their blast radius, member roles, and the unauthenticated surfaces."
 ---
 
-{/* catalog:console-links */}
-<OpenInConsole to="/app/keys" label="Open Keys in console" />
-{/* /catalog:console-links */}
+{/* catalog:console-links */}{/* /catalog:console-links */}
 
 Authenticated requests send `Authorization: Bearer <token>`. Four credential
 types share the surface, each with a different blast radius.
@@ -31,11 +29,11 @@ types share the surface, each with a different blast radius.
   and when it expires. A limited key is refused (`403`) outside what it was
   given, and an expired key gets `401`.
 - **The default key is the exception you can view any time.** Every workspace has one, labelled
-  `Default key`, made with the workspace (or the first time an owner opens the **API & SDK**
+  `Default key`, made with the workspace (or the first time an owner opens the **Keys**
   page in a workspace that is older than it), with no card needed. It reaches the whole workspace
   like any key, but it acts with **admin** authority, never an owner's: it cannot create API keys,
   make, unmake or remove an owner, or delete the workspace (`403`). Only an owner
-  sees it at the top of **API & SDK** in a key bar: `CUSTOMDOMAIN_API_KEY` is a label above the
+  sees it at the top of **Keys** in a key bar: `CUSTOMDOMAIN_API_KEY` is a label above the
   masked key (`cd_live_…`); the eye shows the key for 30 seconds and **Copy** copies the key
   alone, without the label and without showing it. Admins, members and viewers
   see only its prefix, and only an owner can rotate it. The control plane still keeps only its hash: the console keeps an encrypted copy, and every view is recorded in the audit log, without the key; a view the
@@ -79,7 +77,7 @@ types share the surface, each with a different blast radius.
   refused or answers as if it were someone else's. `403 sandbox_not_allowed` names what
   it cannot do.
 
-In the console, create and revoke keys on the **API & SDK** page. Creating a key
+In the console, create and revoke keys on the **Keys** page. Creating a key
 (any key besides the default key) needs `admin` or `owner` and a card on file (the 14 day free trial; nothing is
 charged until it ends): a workspace that has not started it gets
 `402 billing_required` and is sent to **Billing**. Over the API,
@@ -113,7 +111,7 @@ Two credentials look alike and do different jobs:
 | | API key | Client secret |
 | --- | --- | --- |
 | What it is | A workspace key, `cd_live_…` or `cd_test_…`. It proves a call comes from your server. | One application's secret, `sk_` plus 32 hex characters. |
-| Where to find it | **API & SDK** in the console (the default key, or **Create key**), shown once when made. | Returned once at application creation over the API, or from `tenants:provision`. An application made in the console never shows it. |
+| Where to find it | **Keys** in the console (the default key, or **Create key**), shown once when made. | Returned once at application creation over the API, or from `tenants:provision`. An application made in the console never shows it. |
 | What it can do | Everything its role allows in the workspace (above), or less if it was created with limits. Keep it on your server. | Mint [widget JWTs](/docs/authentication/widget-tokens) for that application, and nothing else. |
 
 The `client_secret` is **not** an API key: its only job is to mint
