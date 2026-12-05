@@ -50,9 +50,9 @@ The errors you can get back:
 | --- | --- | --- |
 | 401 | `unauthorized` | The API key is missing or was rejected. |
 | 403 | `no_application` | The key's account has no applications. |
-| 403 | `forbidden` | That `application_id` does not belong to the key's account. |
-| 503 | `no_widget_credentials` | The application was not created in the console. Use the client secret path below. |
-| 500 / 502 | `unseal_failed` / `mint_failed` | A server-side failure. Try again, then contact support. |
+| 403 | `forbidden` | The key may not mint tokens for that application. |
+| 429 | `rate_limited` | Too many requests. Wait a moment and try again. |
+| 502 | `mint_failed` | A server-side failure. Try again, then contact support. |
 
 **Applications created over the API** (`POST /v1/applications`): that call
 returns the `client_secret` once. Keep it on your server and exchange it with
@@ -74,8 +74,8 @@ const { token } = await res.json(); // 201, expires_in 900, scope "connect"
 Do not put an API key in `client_secret`: send it as the bearer. In
 `client_secret`, `/v1/tokens` answers `401 unknown application or secret`.
 Do not rotate the client secret of a console-created application either: the
-console keeps its own copy, and its widget preview and its older
-`/api/widget-token` endpoint stop working for that application.
+console keeps its own copy, and its widget preview and **Try it live** stop
+working for that application.
 
 What runs where:
 

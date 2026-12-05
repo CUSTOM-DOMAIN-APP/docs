@@ -195,13 +195,11 @@ never works in that field.
   application. If the secret is lost, rotate it with
   `POST /v1/applications/{id}/client-secret:rotate`.
 - **Do not rotate a console-created application's secret.** The console keeps its
-  own copy, which would no longer match: its widget preview, **Try it live** and
-  its older `/api/widget-token` endpoint then fail for that application.
+  own copy, which would no longer match: its widget preview and **Try it live**
+  then fail for that application.
 
-The console's older endpoint has its own errors: `503 no_widget_credentials` means the
-application was not created in the console (mint with `/v1/tokens` and its
-secret), and `403 forbidden` means the `application_id` is not in the key's
-workspace.
+On the console's older endpoint, `403 forbidden` means the key may not mint
+tokens for that application.
 
 ## "A card is needed to create API keys" (402 `billing_required`)
 

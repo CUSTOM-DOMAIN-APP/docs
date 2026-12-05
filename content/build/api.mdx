@@ -160,6 +160,18 @@ revives a failed connection.
 
 </Steps>
 
+## Rate limits
+
+The API allows 10 requests a second with a burst of 30. Requests with an API
+key are counted per key, so servers that share an outgoing address do not
+share a budget. A key's first request after a quiet minute, and every request
+without an API key, is counted per client address. One address may send ten
+times that across all of its keys.
+
+Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`
+(seconds). Over the limit the answer is `429 rate_limited` with a
+`Retry-After` header: wait that many seconds, then retry.
+
 ## Mistakes we see
 
 <Callout type="warn">
