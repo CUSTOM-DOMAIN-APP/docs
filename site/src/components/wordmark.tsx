@@ -1,7 +1,9 @@
 /**
  * The docs lockup in the sidebar and the phone header, the same lockup as the marketing header (the design kit's
- * cdk-brand: the oak at 28 px in the text color, "CustomDomain™" in Inter 600 at 16 px, ™ in its own aria-hidden
- * superscript, translate="no"), then a 1 px divider and "Docs" in Inter 500 at 14 px, ink soft. The accessible name
+ * cdk-brand: the oak at 28 px in the text color, "CustomDomain™" in Geist 600 at 16 px, ™ in its own aria-hidden
+ * superscript, translate="no"), then a 1 px divider and "Docs" in Geist 500 at 14 px, ink soft. The docs load Geist
+ * and no serif on purpose: the docs look is the one allowed variant of the brand kit (README, "The docs variant"),
+ * so the wordmark face is Geist here, not the kit's Inter. The accessible name
  * stays "CustomDomain docs". The oak is the flat mark from the kit's icon sprite, drawn in currentColor so it is ink
  * on paper and paper on ink; never recolor or redraw it. Styles are in src/app/brand.css (.cd-wordmark).
  */
