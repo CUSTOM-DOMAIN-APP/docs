@@ -27,30 +27,9 @@ So read them from `GET /v1/plans` instead of hard coding them.
 
 <OpenInConsole to="/app/billing/plans" label="Open Plans in console" />
 
-Entitlements gate which products a tenant may use.
-**Enforced today** are `Power` and `Secure`.
-`Power` covers serving domains through the CustomDomain™ edge.
-That means the `/v1/connections/{id}/power*` surface, the application's default origin, and an `application_url` sent with `POST /v1/connections`.
-`Secure` covers the `/v1/ssl*` surface.
+Which plan includes what is in the table below, built from the product catalog.
 An unentitled tenant gets `402 plan_upgrade_required`.
-`WhiteLabel` (widget branding) is enforced by dropping the branding, as described below.
-`Connect` is included on every plan and needs no gate.
-`Monitor` is listed as an entitlement on Premium and Enterprise, but nothing enforces it.
-Every connection that has `monitor` on (the default) is monitored, on every plan.
-Drift alerts are delivered only where they are switched on for the service.
-
-| Plan | Price | Domains / year (sold) | Enforced allowance | Refused at quota? | Entitlements | Motion |
-| --- | --- | --- | --- | --- | --- | --- |
-| `starter` | $10/mo | 10 | 10 in any 12 months | **yes** | Connect | self-serve, 14 day free trial |
-| `startup` | $149/mo | 600 | 50 a month | no | Connect | self-serve, 14 day free trial |
-| `growth` | $649/mo | 600 | 50 a month | no | Connect · Power · Secure/SSL | self-serve, 14 day free trial |
-| `premium` | demo-gated | 12,000 | 1,000 a month | no | + Monitor (listed, not enforced) | contact sales |
-| `enterprise` | custom | 12,000+ | 1,000 a month | no | + white-label | contact sales |
-
-Prices and the domain columns above are transcribed from `GET /v1/plans`
-(`price_cents`, `domains_per_year`, and `quota` over `quota_window_months`). If
-this table and that endpoint ever disagree, the endpoint is right and this page
-is stale.
+Prices, trials and allowances come from `GET /v1/plans`.
 
 ### What each plan includes
 
@@ -68,8 +47,8 @@ is stale.
 | [Reconnect and remove](/docs/connect-flow/offboarding) | Yes | Yes | Yes | Yes | Yes |
 | [Saved access](/docs/connect-flow/provider-accounts) | Yes | Yes | Yes | Yes | Yes |
 | **Build** |  |  |  |  |  |
-| [Keys](/docs/authentication/overview) | Yes | Yes | Yes | Yes | Yes |
-| [Install](/docs/quickstart/terminal) | Yes | Yes | Yes | Yes | Yes |
+| [Keys](/docs/build/keys) | Yes | Yes | Yes | Yes | Yes |
+| [Install](/docs/widget-sdk/installation-and-embed) | Yes | Yes | Yes | Yes | Yes |
 | [Widget tokens](/docs/authentication/widget-tokens) | Yes | Yes | Yes | Yes | Yes |
 | [Sandbox](/docs/build/sandbox) | Yes | Yes | Yes | Yes | Yes |
 | [API](/docs/build/api) | Yes | Yes | Yes | Yes | Yes |
@@ -77,20 +56,20 @@ is stale.
 | [AI tools](/docs/mcp/overview) | Yes | Yes | Yes | Yes | Yes |
 | [Auto-install](/docs/quickstart/terminal) | Yes | Yes | Yes | Yes | Yes |
 | **Design** |  |  |  |  |  |
-| [Branding](/docs/widget-sdk/reference) | Yes | Yes | Yes | Yes | Yes |
-| [Languages](/docs/widget-sdk/reference) | Yes | Yes | Yes | Yes | Yes |
-| [Native](/docs/widget-sdk/installation-and-embed) | Yes | Yes | Yes | Yes | Yes |
-| [White label](/docs/widget-sdk/reference) | No | No | No | No | Yes |
+| [Branding](/docs/design/branding) | Yes | Yes | Yes | Yes | Yes |
+| [Languages](/docs/design/languages) | Yes | Yes | Yes | Yes | Yes |
+| [Native](/docs/design/native) | Yes | Yes | Yes | Yes | Yes |
+| [White label](/docs/design/white-label) | No | No | No | No | Yes |
 | **Serve** |  |  |  |  |  |
-| [Routing](/docs/guides/hosting-modes) | Yes | Yes | Yes | Yes | Yes |
+| [Hosting](/docs/guides/hosting-modes) | Yes | Yes | Yes | Yes | Yes |
 | [Serving and HTTPS](/docs/connect-flow/certificates) | No | No | Yes | Yes | Yes |
 | [Secure sign-in](/docs/guides/secure-sign-in) | No | No | Yes | Yes | Yes |
 | [Forwarding](/docs/connect-flow/forwarding) | No | No | Yes | Yes | Yes |
 | **Analytics** |  |  |  |  |  |
 | [Connections](/docs/concepts/connections) | Yes | Yes | Yes | Yes | Yes |
-| [Domains](/docs/connect-flow/verify-and-go-live) | Yes | Yes | Yes | Yes | Yes |
-| [Funnel](/docs/user-journeys) | Yes | Yes | Yes | Yes | Yes |
-| [Traffic](/docs/connect-flow/certificates) | No | No | Yes | Yes | Yes |
+| [Domains](/docs/analytics/domains) | Yes | Yes | Yes | Yes | Yes |
+| [Funnel](/docs/analytics/funnel) | Yes | Yes | Yes | Yes | Yes |
+| [Traffic](/docs/analytics/traffic) | No | No | Yes | Yes | Yes |
 | [Monitoring](/docs/connect-flow/monitoring) | No | No | No | Yes | Yes |
 | [Notifications](/docs/guides/notifications) | Yes | Yes | Yes | Yes | Yes |
 | **Workspace** |  |  |  |  |  |
@@ -99,7 +78,7 @@ is stale.
 | [Billing and usage](/docs/billing/plans-and-quotas) | Yes | Yes | Yes | Yes | Yes |
 | [Single sign-on](/docs/guides/single-sign-on) | No | No | No | No | No |
 | [Audit history](/docs/guides/audit-log) | No | No | No | No | No |
-| [API access](/docs/build/api) | Yes | Yes | Yes | Yes | Yes |
+| [API access](/docs/workspace/api-access) | Yes | Yes | Yes | Yes | Yes |
 
 {/* /catalog:plans-table */}
 
@@ -114,13 +93,10 @@ A tier is **sold** annually. The meter counts domain connections per UTC
 calendar month, and the quota gate compares a count against the plan's
 **`quota`** over its **`quota_window_months`**:
 
-- **Starter (and the retired Free): 10 over a rolling 12 months.**
-  The gate adds this month's count to the 11 months before it.
-  So a Starter workspace can connect several domains in one month, as long as it stays within 10 in any 12 months.
-  Before November 2, 2026, Starter was held to 1 a month.
-- **Every other tier: its monthly slice, `domains_per_month`**, which is
-  `ceil(domains_per_year / 12)`, over 1 month. Startup's 600/year is therefore
-  **50 in any one month**. Ceiling division means the annualized entitlement
+- **A plan with a hard cap** is held to its `quota` over its `quota_window_months`.
+  The gate adds this month's count to the months before it in the window.
+- **Every other plan: its monthly slice, `domains_per_month`**, which is
+  `ceil(domains_per_year / 12)`, over 1 month. Ceiling division means the annualized entitlement
   never shrinks below what was sold.
 
 > **Whether that monthly number *blocks* depends on the plan and on the deployment.**
