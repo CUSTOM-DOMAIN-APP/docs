@@ -65,7 +65,8 @@ never inject them. Each tool needs one scope (see below).
 | `create-api-key` | `{ applicationId, environment?, expires_at? }` | `keys:manage` | Create an API key. The secret is shown this once. A key an agent creates acts as a member: it embeds and connects domains, and cannot manage billing, members or keys. It expires within 90 days. |
 | `revoke-api-key` | `{ applicationId, keyId, confirm }` | `keys:manage` | Revoke an API key; every request that uses it fails from then on. `confirm` repeats the key's id. |
 | `list-webhooks` | `{ applicationId? }` | `app:read` | List the webhook endpoints: id, application, URL, events and creation time. A signing secret is never listed. Read only. |
-| `create-webhook` | `{ url, events? }` | `app:write` | Register an https endpoint for domain events. The signing secret is shown this once. With no events the endpoint gets every event. |
+| `create-webhook` | `{ url, events?, applicationId? }` | `app:write` | Register an https endpoint for domain events on an application: the one named by `applicationId`, or the sign in's own when it is left out. The signing secret is shown this once. With no events the endpoint gets every event. |
+| `update-webhook` | `{ webhookId, url?, events?, confirm }` | `app:write` | Change an endpoint's URL, its events, or both, and keep its signing secret, which is never returned. Fields left out keep their value; an empty events list means every event. `confirm` repeats the endpoint's id. |
 | `test-webhook` | `{ webhookId }` | `app:write` | Send a signed test event to an endpoint now and report how it answered. |
 | `delete-webhook` | `{ webhookId, confirm }` | `app:write` | Delete a webhook endpoint; it receives no more events. `confirm` repeats the endpoint's id. |
 | `list-webhook-deliveries` | `{ applicationId?, eventType? }` | `app:read` | List recent delivery attempts, newest first, with the status the endpoint answered and any error. Read only. |
@@ -75,6 +76,7 @@ never inject them. Each tool needs one scope (see below).
 | `remove-member` | `{ memberId, confirm }` | `member:manage` | Remove a member, or withdraw an open invitation. The person loses access at once. `confirm` repeats the member's id. |
 | `read-audit-log` | `{ action?, limit? }` | `audit:read` | Read the audit log, newest first: who did what to which target and when. An agent's actions show as `agent:<grant id>`. Read only. |
 | `get-usage` | `{ period? }` | `stats:read` | Read plan usage for a billing period (`YYYY-MM`): the plan, domains used against the quota and what remains. Read only. |
+| `get-analytics` | `{ days?, applicationId? }` | `stats:read` | Read how customers' domains are doing over the last days (1 to 180, default 30): connection attempts started and finished, connections live, pending or failed, the live rate, the median time to go live and a count for each day. The whole workspace, or one application with `applicationId`. Read only. |
 | `get-billing-notice` | `{}` | `stats:read` | Read the billing standing the console shows, with the link to the console's billing page. Plan and payment changes are made there by a person. Read only. |
 {/* NEW TOOLS GO HERE: add one row per new tool directly above this line, then change the count word ("twenty") in this page's description and in the sentence under Tools, and in user-journeys.mdx and index.mdx. This marker stays; the docs sync test reads it. */}
 
