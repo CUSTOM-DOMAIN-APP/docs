@@ -17,6 +17,14 @@ application to a dated API version.
 
 ## Notable milestones
 
+- **December 7, 2026: `2026-11-28` is the current API date (changed, deprecated).** An application you create from now on
+  is pinned to `2026-11-28`, and `GET /v1/api-versions` names it as `current`. Under it the error codes
+  `InvalidNameservers` and `ProviderAuthenticationError` are sent as `invalid_nameservers` and
+  `provider_authentication_error`, and the sell order keys are snake case (`order_id`, `reg_order_id`, `job_id`,
+  `free_domain`, `created_at`). An application that is already pinned, or that has no pin, keeps the date it has, and a
+  call that sends `CustomDomain-Version` is answered under that date. The date `2026-11-22` is now deprecated: calls
+  answered under it carry `Deprecation` and `Sunset` response headers, and the `Sunset` date is December 7, 2027. See
+  [The API dates that can be named](/docs/api-reference/applications/listApiVersions).
 - **November 27, 2026: clearer answers for a repeated purchase request.** `POST /v1/registrar/purchase` now returns
   the first result, with `Idempotency-Replayed: true`, when the same `Idempotency-Key` and body are sent again. The
   same key with a different body answers `422 idempotency_key_reused`, and a key whose first request is still
