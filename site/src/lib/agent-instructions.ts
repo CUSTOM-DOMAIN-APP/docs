@@ -9,6 +9,7 @@ export const AGENT_INSTRUCTIONS = `> CustomDomain™ lets your users connect a d
 ## Instructions for agents
 
 - Every page is also served as Markdown: add \`.md\` to its URL, or send \`Accept: text/markdown\`.
+- The full text of every page is in one file: [llms-full.txt](/llms-full.txt).
 - This index describes API v1 (\`https://api.customdomain.ai/v1\`), which changes only by addition. The [API reference](/docs/api-reference) and the OpenAPI document (\`https://api.customdomain.ai/v1/openapi.json\`) list every route.
 - Keep API keys and client secrets on a server. Never put one in browser code, and never ask a person to paste one into a chat.
 - Take DNS records from the API's answers. Do not invent or edit them.
