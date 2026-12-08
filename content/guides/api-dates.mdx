@@ -1,0 +1,70 @@
+---
+title: API dates
+icon: CalendarClock
+description: "How the API names its versions, how to move to a new date, and what to expect before one ends."
+metaDescription: "CustomDomain™ API dates: the CustomDomain-Version header, how an application is pinned to a date, how to move to a newer one, and the Deprecation and Sunset headers that come before a date ends."
+---
+
+The CustomDomain™ API changes by date. A date, written `YYYY-MM-DD`, is the day a
+breaking change to `/v1` took effect. A change that only adds something never gets a
+date, so you can ignore it. The [changelog](/docs/changelog) lists what each date
+changes.
+
+## Which date a call uses
+
+A call is answered under the first of these that applies:
+
+1. The date in the `CustomDomain-Version` request header.
+2. The date your application is pinned to. An application made today starts pinned to
+   the newest date.
+3. The original date, for an application that was never pinned.
+
+Every answer carries the date it was served under in the same `CustomDomain-Version`
+header. A header that names a date we do not serve is refused with `400` and the code
+`invalid_api_version`. `GET /v1/api-versions` lists the dates you can name and the
+newest one.
+
+## Move to a new date
+
+1. Open **API keys & webhooks** in the console. It shows the date your application is
+   pinned to and the newest date.
+2. Choose **Try the new date** to send one read only test request under the newest
+   date and see the answer.
+3. Pick the date from the list and choose **Save**.
+
+Moving is your choice. A new date never reaches an application that has not chosen it.
+You can also pin from code with `PUT /v1/applications/{id}/api-version`, and read the
+pin with `GET /v1/applications/{id}/api-version`. An empty `version` clears the pin.
+
+## Webhooks
+
+A [webhook endpoint](/docs/webhooks/overview) can have its own date, set with
+`PUT /v1/webhooks/{id}/api-version`. Without one it uses the application's date. Each
+delivery carries its date in `CustomDomain-Version`. The header is not part of the
+[signature](/docs/webhooks/verifying-signatures), so verifying does not change.
+
+## Before a date ends
+
+We announce a date's end well ahead, in the changelog and in the API reference. From
+that day a response under the ending date carries two headers:
+
+- `Deprecation`: the date the old behavior was marked as deprecated.
+- `Sunset`: the date it stops. It appears once the end date is set.
+
+The notice we give before something is removed:
+
+| What | Notice |
+| --- | --- |
+| A documented route or field | 12 months |
+| An event type | 6 months |
+| Anything marked beta | 3 months |
+
+A security fix may shorten the notice, and the changelog says so. After the sunset, a
+call under the ending date is answered under the oldest date we still serve.
+
+## What to do
+
+- Read the `Deprecation` and `Sunset` headers in your logs, or watch the changelog.
+- Try the newest date with **Try the new date** before you move.
+- Name the date in the `CustomDomain-Version` header if you want a call to behave the
+  same whatever the application is pinned to.
