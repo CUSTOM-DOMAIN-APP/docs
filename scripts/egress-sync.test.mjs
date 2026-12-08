@@ -1,8 +1,11 @@
 // egress-sync.test.mjs: run with `node --test scripts/egress-sync.test.mjs` from the repo root.
 // Fails when a page's egress paragraph or any other page's address drifts from the single constant
-// (site/src/lib/egress.json), and when the constant drifts from the product repo's constant.
-// The product comparison reads a file, never a host: set CD_PRODUCT_EGRESS_FILE to the product repo's
-// apps/app/src/lib/provider-credentials.ts to turn it on (the product repo's docs-sync-pr.sh --check does).
+// (site/src/lib/egress.json). The last test also compares that constant with the product repo's constant
+// (CONNECT_EGRESS_IPV4), but only when CD_PRODUCT_EGRESS_FILE names the product repo's
+// apps/app/src/lib/provider-credentials.ts; without it that test is skipped. The product repo's
+// scripts/docs-sync-pr.sh --check sets it and runs this file, so run that script to compare the two repos.
+// This repo's own workflows do not run this file, so nothing here fails a docs pull request by itself.
+// The comparison reads a file, never a host.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
