@@ -100,20 +100,22 @@ Each is a deliberate decision for a human, and none blocks a docs change.
    hop. Pointing them straight at `https://docs.customdomain.ai` is cosmetic.
 3. **The vendored API spec and reference.** `site/openapi-v1.yaml` is a
    hand-vendored copy of the product repo's `apps/app/openapi-v1.yaml`, and
-   `content/api-reference/**` (every page except `index.mdx`) was generated from
-   that spec by `gen:api` in the product repo. That script was removed on 15 October
-   2026 with the product's docs tree, so the reference pages are now edited here by
-   hand, or regenerated with `fumadocs-openapi`'s `generateFiles` (already a site
-   dependency) if a generator is added to `site/`. Both change together when the
-   API changes. No check compares them with the product today, so a missed copy
-   shows up only as a stale reference page.
+   `content/api-reference/**` (every page except `index.mdx`) is generated from
+   it. To refresh both: copy the spec in, run `npx tsx scripts/gen-api-reference.mts`
+   from `site/` (it rewrites every page, so keep only the pages whose text really
+   changed), then fix the `meta.json` of each group to list its pages in spec order.
+   The group of a page is the operation's tag, so a renamed tag moves its pages;
+   add the old addresses to `API_REFERENCE_MOVES` in `site/next.config.ts` so they
+   keep answering. `scripts/docs-sync-pr.sh --check` in the product repo compares
+   the spec copies.
 
-   **Known differences from the product spec (2026-11-13): none.** `site/openapi-v1.yaml`
-   is the product's `apps/app/openapi-v1.yaml` at `f05d2597` (deployed as 0.1.2967),
-   byte for byte. The two edits this copy carried on 2026-10-30 are the product's now:
-   `createApplication` is `required: [name]`, and `tenant_id` says it is required only
-   with the management key and ignored with a tenant API key (docs #82); and the five
-   descriptions that name the product write CustomDomain™. Check that with
-   `git show <sha>:apps/app/openapi-v1.yaml | cmp - site/openapi-v1.yaml` before
-   you commit the next vendored copy, and read `git diff` of the file for a docs
-   correction the product spec lacks.
+   **Known differences from the product spec (2026-12-08): two docs corrections.**
+   `site/openapi-v1.yaml` is the product's spec at release 9
+   (`origin/revamp/r9-precheck`, `f9379c7`), except for two descriptions that
+   the product spec still words with deployment variable names:
+   the `enforcement` field of the billing status (`BILLING_REQUIRE_SUBSCRIPTION`)
+   and the plan `hard_cap` description (`BILLING_ENFORCE_QUOTA`). Here they are
+   worded without the names (DOCS-5). Carry them into the product spec, and its
+   generated JSON and types, the next time that spec is touched; until then
+   the `--check` difference is those three lines. Read `git diff` of the file for
+   a docs correction the product spec lacks before you commit the next vendored copy.

@@ -9,12 +9,11 @@
 # Versioning: URI major (/v1), additive-only within a version.
 openapi: 3.1.0
 info:
-  title: CustomDomain™ Control-Plane API
+  title: CustomDomain™ API
   version: "1.0"
   description: >-
-    APIs for connecting your customers' domains to your product:
-    Connect (DNS) · Secure (SSL) · Sell (domain resale) · Monitor (DNS drift),
-    plus tenancy, members, billing, and webhooks.
+    APIs for connecting your customers' domains to your product and serving
+    them over HTTPS, plus workspaces, members, billing, and webhooks.
 
 
     Four credential types authenticate the surface. A **management key** gates
@@ -33,7 +32,12 @@ info:
     header: the seconds to wait before the next request. Responses on routes
     the request limiter charges also carry `RateLimit-Limit`,
     `RateLimit-Remaining` and `RateLimit-Reset` (seconds), for the tightest
-    limit that applies to the call.
+    limit that applies to the call. The request limiter allows 10 requests a
+    second with a burst of 30. Requests with an API key are counted per key,
+    so servers that share an outgoing address do not share a budget; a key's
+    first request after a quiet minute, and every request without an API
+    key, is counted per client address. One address may send ten times that
+    across all of its keys.
 
 
     A `428` (`challenge_required`) can answer a widget token on the routes
@@ -55,19 +59,20 @@ info:
     again, and the call read nothing, changed nothing and spent nothing from the
     hour, so a smaller call that fits is still answered. The daily check of every
     kept key is not counted and is never refused for it.
+  contact:
+    name: CustomDomain™
+    url: https://customdomain.ai
   license:
     name: Apache-2.0
     identifier: Apache-2.0
 servers:
   - url: https://api.customdomain.ai/v1
-    description: Hosted control-plane
-  - url: http://localhost:8080/v1
-    description: Local control-plane
+    description: CustomDomain™ API
 security:
   - apiKey: []
 tags:
-  - name: Tenancy
-    description: 'Operator provisioning: tenants and one-call signup.'
+  - name: Workspace
+    description: 'Provisioning: workspaces and one-call signup.'
   - name: Applications
     description: Applications and their long-lived API keys.
   - name: Members
@@ -82,10 +87,10 @@ tags:
     description: CustomDomain™ hosts a domain's whole zone after the user points its nameservers at us once, and writes every record from then on.
   - name: Nameservers
     description: Move an end user's nameservers to the platform's DNS host, with their consent, and back. Per application, with analytics.
-  - name: Secure
-    description: 'Edge-managed TLS certificates (SSL) for connected domains: issue, renew, import, deprovision.'
-  - name: Power
-    description: 'The edge reverse-proxy for a connection: origin, apex↔www redirect, and root-path serving.'
+  - name: Serving and HTTPS
+    description: 'HTTPS certificates for connected domains: issue, renew, import, remove.'
+  - name: Routing
+    description: 'Serving a connection from your origin: the origin, the apex to www redirect, and root-path serving.'
   - name: Sharing
     description: Forward-to-a-colleague share links that resume a connect flow from a server-side prefill.
   - name: Providers
@@ -94,16 +99,16 @@ tags:
     description: One-click setup service templates and apply-URL building.
   - name: Registrar
     description: Domain search, quote, and purchase (Sell).
-  - name: Monitor
-    description: Checking declared records against live public DNS (drift).
+  - name: Monitoring
+    description: Checking declared records against live public DNS.
   - name: Webhooks
     description: Registering receivers and inspecting delivery attempts.
   - name: Billing
     description: Plans, metered usage, the subscription (trial, grace, invoices), checkout, and the billing portal.
-  - name: Builds
-    description: Builds availability and connected hosting accounts for the workspace (owners and admins).
-  - name: Enterprise
-    description: RBAC reference matrix and the audit log.
+  - name: Hosting
+    description: Whether hosting is available and the hosting accounts connected to the workspace (owners and admins).
+  - name: Audit history
+    description: The roles reference and the audit log.
   - name: Meta
     description: Public service discovery and capability advertisement.
   - name: Analytics
@@ -136,7 +141,7 @@ paths:
     post:
       operationId: createTenant
       summary: Create a tenant
-      tags: [Tenancy]
+      tags: [Workspace]
       description: Operator provisioning endpoint. Requires the management key in production.
       security:
         - managementKey: []
@@ -161,7 +166,7 @@ paths:
     get:
       operationId: getTenant
       summary: Get a tenant
-      tags: [Tenancy]
+      tags: [Workspace]
       security:
         - managementKey: []
       parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -176,7 +181,7 @@ paths:
     patch:
       operationId: updateTenant
       summary: Rename your workspace
-      tags: [Tenancy]
+      tags: [Workspace]
       description: The caller's own tenant only (admin and above); any other id is a `404`.
       security:
         - apiKey: []
@@ -208,7 +213,7 @@ paths:
     post:
       operationId: provisionTenant
       summary: One-call signup provisioning (tenant + owner + app + API key)
-      tags: [Tenancy]
+      tags: [Workspace]
       description: >-
         Atomically creates a tenant, its first owner member, a default
         application, and a long-lived API key. `api_key` and `client_secret` are
@@ -251,14 +256,16 @@ paths:
                   sandbox_application_id: { type: string, description: 'A Sandbox application made with the workspace. Present only when that is switched on for it.' }
                   sandbox_api_key: { type: string, description: 'The Sandbox application''s key, cd_test_…; shown once. Present with sandbox_application_id.' }
                   sandbox_api_key_id: { type: string, description: 'The Sandbox key''s id; present with sandbox_api_key.' }
+                  sandbox_client_secret: { type: string, description: 'The Sandbox application''s client secret, for minting its widget token; shown once. Present with sandbox_application_id.' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
   /tenants/{tenant_id}/default-key:
     post:
       operationId: ensureDefaultApiKey
+      x-internal: true
       summary: Ensure the workspace default key exists (secret returned only when created)
-      tags: [Tenancy]
+      tags: [Workspace]
       description: >-
         The workspace default key is an ordinary API key (`cd_live_…` in
         production) flagged `is_default`, at most one active per workspace,
@@ -295,8 +302,9 @@ paths:
   /tenants/{tenant_id}/default-key:rotate:
     post:
       operationId: rotateDefaultApiKey
+      x-internal: true
       summary: Rotate the workspace default key (new secret returned once)
-      tags: [Tenancy]
+      tags: [Workspace]
       description: >-
         Mints a new default key and revokes the old active one in one
         transaction: the old key stops authenticating at once, and there is never
@@ -323,7 +331,7 @@ paths:
     get:
       operationId: getStats
       summary: Aggregate counts across all tenants (operator)
-      tags: [Tenancy]
+      tags: [Workspace]
       description: >-
         How many tenants, accepted members and pending invites the control plane
         holds. An operator surface for the owner dashboard, gated by the
@@ -371,10 +379,22 @@ paths:
         `environment` out. A live application never connects a `.test` name
         (`sandbox_domain_reserved`), and a Sandbox one never connects a real
         name (`sandbox_domain_required`). A delegated agent token needs `app:write`. An agent sees `client_secret` only when its grant also holds `tokens:mint`.
+
+
+        **Retrying safely.** Send an `Idempotency-Key` where the workspace has
+        idempotency switched on, and a repeat of the same request answers the
+        first `201` again with `Idempotency-Replayed: true` and makes no second
+        application. The replay never carries `client_secret`: it is shown once and
+        only its hash is kept, so a client that lost the first answer rotates the
+        secret of that application instead of creating another. The key is
+        per workspace, and another caller of the workspace that sends the same key
+        is refused `422` `idempotency_key_reused`.
       security:
         - managementKey: []
         - apiKey: []
         - agentToken: ['app:write']
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -398,7 +418,11 @@ paths:
                     life of the application.
       responses:
         '201':
-          description: Created (client_secret present only here)
+          description: Created (client_secret present only here; a replay of the same `Idempotency-Key` answers `201` without it)
+          headers:
+            Idempotency-Replayed:
+              description: 'Set to `true` when this is the stored answer of an earlier request with the same key.'
+              schema: { type: string, enum: ['true'] }
           content:
             application/json:
               schema:
@@ -610,11 +634,20 @@ paths:
         refused with `403` `key_application_mismatch`. `scope` `workspace`
         makes a key with no binding, for the workspace routes (admin and
         above, never for a Sandbox application or an agent token).
+
+
+        Accepts an optional `Idempotency-Key`. A replay answers the first `201`
+        again WITHOUT the `key` secret: the secret is shown once and kept only
+        as a hash, so the stored answer does not hold it. If the first answer
+        was lost, revoke that key and create another. The same key sent by
+        another caller of the application is refused `422`.
       security:
         - apiKey: []
         - managementKey: []
         - agentToken: ['keys:manage']
-      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: false
         content:
@@ -635,7 +668,11 @@ paths:
                   description: '`application` (the default) binds the key to this application; `workspace` makes a key that acts on every application of the workspace.'
       responses:
         '201':
-          description: Created; the full secret is present only in this response
+          description: 'Created; the full secret is present only in this response (a replay of the same `Idempotency-Key` answers `201` with `Idempotency-Replayed: true` and no `key`)'
+          headers:
+            Idempotency-Replayed:
+              description: 'Set to `true` when this is the stored answer of an earlier request with the same key.'
+              schema: { type: string, enum: ['true'] }
           content:
             application/json:
               schema:
@@ -649,6 +686,8 @@ paths:
         '402': { $ref: '#/components/responses/BillingRequired' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
     get:
       operationId: listApiKeys
       summary: List an application's API keys (secrets omitted)
@@ -662,10 +701,21 @@ paths:
         - apiKey: []
         - managementKey: []
         - agentToken: ['keys:manage']
-      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - name: limit
+          in: query
+          required: false
+          description: Keys per page. Defaults to 100; values above 1000 are clamped to 1000.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor taken verbatim from a previous response's `next_cursor`. Omit for the first page. A cursor that is not one of ours is a `400`.
+          schema: { type: string }
       responses:
         '200':
-          description: Keys (metadata only; the secret is never returned again)
+          description: One page of keys, oldest first (metadata only; the secret is never returned again)
           content:
             application/json:
               schema:
@@ -675,6 +725,10 @@ paths:
                   keys:
                     type: array
                     items: { $ref: '#/components/schemas/ApiKey' }
+                  next_cursor:
+                    type: string
+                    description: Present only when more keys remain. Pass it back as `?cursor=` for the next page.
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -922,7 +976,105 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+  /workspace:delete:
+    post:
+      operationId: deleteWorkspace
+      summary: Delete the workspace
+      tags: [Workspace]
+      description: >-
+        An owner asks to delete the workspace. Nothing is removed at once: the workspace enters a 14 day hold in which
+        its domains keep working, the owners are told by email, and it can be restored (`POST /workspace:restore`).
+        After the 14 days it is closed and its data is archived. The call needs the `org:delete` permission (owners
+        only), the workspace name typed in `confirm`, and a recent sign in: it is made by the console on behalf of a
+        person who signed in within the last 10 minutes, so a bare API key gets `403 reauth_required`. Not for agent
+        tokens or the workspace default key. Answers 404 where the feature is not enabled.
+      security:
+        - apiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, description: 'The workspace name, exactly as shown.' }
+      responses:
+        '200':
+          description: The hold has started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deletion]
+                properties:
+                  deletion: { $ref: '#/components/schemas/WorkspaceDeletion' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403':
+          description: Not an owner, or `reauth_required` (no recent sign in).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: >-
+            `confirmation_mismatch` (the typed name is not the workspace name) or `deletion_pending` (the hold has
+            already started).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /workspace:restore:
+    post:
+      operationId: restoreWorkspace
+      summary: Restore a workspace that is waiting to be deleted
+      tags: [Workspace]
+      description: >-
+        An owner lifts the hold that `POST /workspace:delete` started, while its 14 days have not run. Needs
+        `org:delete` (owners only). Not for agent tokens. Answers 404 where the feature is not enabled.
+      security:
+        - apiKey: []
+      responses:
+        '200':
+          description: The hold is lifted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deletion]
+                properties:
+                  deletion: { $ref: '#/components/schemas/WorkspaceDeletion' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409':
+          description: >-
+            `not_deleting` (nothing is waiting to be deleted) or `restore_window_closed` (the 14 days have passed;
+            contact support).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /members/{id}:
+    get:
+      operationId: getMember
+      summary: Get one member of the caller's tenant
+      tags: [Members]
+      description: >-
+        One member or pending invite, shaped as in the list. The invite token never appears here. An id from another
+        workspace answers `404`, the same as an unknown id. A delegated agent token needs `member:read`.
+      security:
+        - apiKey: []
+        - agentToken: ['member:read']
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: The member
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
     patch:
       operationId: updateMemberRole
       summary: Change a member's role (owner-protected)
@@ -1184,6 +1336,18 @@ paths:
                     after a Move the person gets the new DNS records by email
                     on your behalf. An `end_user_email` on the connection
                     create wins over it.
+                origin:
+                  type: string
+                  description: >-
+                    Optional. The web origin of the page that will host the
+                    widget for this token, for example `https://shop.example`
+                    (an `https` origin with no path). For an application that
+                    lists allowed origins, where origin binding is on for the
+                    workspace, it must be one of them and is signed into the
+                    token; the widget names the page that hosts it on every
+                    call and a call from another page is refused. Ignored for
+                    an application with no allowed origins. Not for an `app`
+                    token.
                 scope:
                   type: string
                   enum: [connect, app]
@@ -1221,7 +1385,9 @@ paths:
         '403':
           description: >-
             The API key may not mint this token: it lacks `tokens:mint`, or it
-            is below admin and asked for `scope` `app`.
+            is below admin and asked for `scope` `app`. Or `origin` is not one
+            of the application's allowed origins, where origin binding is
+            enforced.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1360,8 +1526,8 @@ paths:
         at a sign in started with a token minted with their `end_user_ref`,
         never at GoDaddy for now (see
         `GET /connections/{id}/saved-access`); a miss, for any reason, leaves
-        the other rails as they were, so the end user signs in. The offer is
-        read only: an end user's token cannot use the key yet.
+        the other rails as they were, so the end user signs in. The end user
+        uses the offered key with `POST /connections/{id}:use-saved-access`.
 
 
         Where the secure sign-in also makes a lasting API key,
@@ -1452,9 +1618,11 @@ paths:
       tags: [Connections]
       description: >-
         Starts connecting `domain` under the calling application and returns the
-        connection plus its authoritative desired record set. Idempotent: if the
-        app already has a non-failed connection for the domain, that existing
-        connection is replayed with `200`.
+        connection plus its authoritative desired record set. Idempotent by
+        nature, with no key needed: if the app already has a non-failed
+        connection for the domain, a repeat of the call returns that existing
+        connection with `200` (the first call answered `201`), so a retry never
+        makes a second connection.
 
 
         A widget token is never handed another end user's connection. When the
@@ -1538,7 +1706,7 @@ paths:
                   description: >-
                     Origin the edge reverse-proxies this connection's traffic to
                     (Power). Validated on the way in: it must be an absolute
-                    `http(s)` URL with a public host; private, loopback and
+                    `https` URL with a public host; private, loopback and
                     cloud-metadata targets are rejected with a `400`. Power is
                     part of the Growth plan and up: on a plan without it the
                     create is refused with `402 plan_upgrade_required` and
@@ -2268,8 +2436,9 @@ paths:
         What happened to the domain, newest first: certificates issued,
         renewed, failing and expiring; drift found and what was done about
         it; access kept and revoked. `kind` narrows it to a prefix
-        (`certificate.`, `drift.`, `access.`); `before` pages back with the
-        previous page's `next_before`.
+        (`certificate.`, `drift.`, `access.`); `cursor` pages back with the
+        previous page's `next_cursor`, which keeps events that share an instant
+        apart; `before` pages back by time with `next_before`.
         An end user's widget token (scope `connect`) reads this only when it
         is bound to the domain and minted with the connection's own
         `end_user_ref`; use an API key otherwise.
@@ -2286,6 +2455,11 @@ paths:
           in: query
           required: false
           schema: { type: string, format: date-time }
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor taken verbatim from a previous response's `next_cursor`. Omit for the first page. A malformed cursor is a `400`.
+          schema: { type: string }
         - name: limit
           in: query
           required: false
@@ -2305,6 +2479,9 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/DomainEvent' }
                   next_before: { type: string, format: date-time }
+                  next_cursor:
+                    type: string
+                    description: Present when the page is full. Pass it back as `?cursor=` for the next page; it takes the place of `before`.
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -2419,9 +2596,10 @@ paths:
         `browser:start` refuses it. An end user's entry carries `from_domain`,
         the newest domain of theirs the key already serves, the neutral label
         `<Provider> key` and no `key_name` or `application_id`. It only
-        offers the key: `POST /connections/{id}:use-saved-access` and the
-        `409` `saved_access_available` of the sign in routes do not apply to an
-        end user's token yet.
+        offers the key: the end user uses it with `POST
+        /connections/{id}:use-saved-access` (after one tap of consent for the
+        domain), and the sign in routes answer `409` `saved_access_available`
+        to a token that is offered a key.
 
 
         A delegated agent token reads it with `domains:read` (the MCP's
@@ -2472,7 +2650,7 @@ paths:
     get:
       operationId: getConnectionMonitor
       summary: What the drift monitor last found for the domain, and what was done
-      tags: [Monitor]
+      tags: [Monitoring]
       description: >-
         Every live domain is checked against its records once an hour. This
         returns the last check (when, the result, the drifted records with
@@ -2717,12 +2895,12 @@ paths:
         templates at the provider, so it cannot write records it did not author.
 
 
-        Accepts an optional `Idempotency-Key` header where the feature is switched on.
+        Accepts an optional `Idempotency-Key` header, honored where the workspace has idempotency switched on and ignored otherwise.
       security:
         - apiKey: []
       parameters:
         - { $ref: '#/components/parameters/Id' }
-        - { name: Idempotency-Key, in: header, required: false, schema: { type: string }, description: 'Optional. Where switched on, send the same key to retry safely: a repeat with the same body answers the first result with `Idempotency-Replayed: true`.' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -2735,7 +2913,7 @@ paths:
                   type: array
                   minItems: 1
                   maxItems: 25
-                  items: { $ref: '#/components/schemas/DnsRecord' }
+                  items: { $ref: '#/components/schemas/DnsRecordInput' }
       responses:
         '200':
           description: "The connection's new desired record set. A replay of the same key and body answers the same status and body with `Idempotency-Replayed: true`."
@@ -3564,13 +3742,13 @@ paths:
         agent token are not limited by it.
 
 
-        Accepts an optional `Idempotency-Key` header where the feature is switched on.
+        Accepts an optional `Idempotency-Key` header, honored where the workspace has idempotency switched on and ignored otherwise.
       security:
         - widgetJWT: []
         - apiKey: []
       parameters:
         - { $ref: '#/components/parameters/Id' }
-        - { name: Idempotency-Key, in: header, required: false, schema: { type: string }, description: 'Optional. Where switched on, send the same key to retry safely: a repeat with the same body answers the first result with `Idempotency-Replayed: true`.' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -3843,9 +4021,21 @@ paths:
         widget token is held to the same end user policy as `browser:start`
         (`403` `token_not_bound` for a token bound to no domain, `403`
         `token_wrong_end_user` for one minted for another end user than the
-        connection's, or for none), and then reaches the route but may not use
-        a key yet, though `GET /connections/{id}/saved-access` offers it its
-        own: `409` `saved_access_not_usable` for an account that exists.
+        connection's, or for none), and then uses only the keys `GET
+        /connections/{id}/saved-access` offers it, its own: any other account,
+        a domain already linked to another account, and a token that is not
+        offered a key (the application's `end_user_saved_access` off, no
+        address for the reuse e-mail, a test mode application) are `409`
+        `saved_access_not_usable`, however the account id was found. The end
+        user must have tapped the consent for this domain: `consent_version`
+        is the id of the reuse consent text (`ru-1`), and a call without it
+        is `422` `consent_unknown`, with nothing read or written. A use that
+        worked keeps the consent on the key, writes one
+        `provider_account.domains_connected` audit row naming the end user
+        (`end_user:<ref>`), the domain and the consent, and e-mails the end
+        user that their saved access was used (`enduser.saved_access_used`;
+        a notice that cannot be sent never undoes the use). The response
+        carries `result` only: an end user reads nothing of the account.
       security:
         - apiKey: []
         - widgetJWT: []
@@ -3860,9 +4050,15 @@ paths:
               required: [account_id]
               properties:
                 account_id: { type: string }
+                consent_version:
+                  type: string
+                  description: >-
+                    An end user's widget token only: the id of the reuse
+                    consent text the end user tapped for this domain (`ru-1`).
+                    Other callers leave it out.
       responses:
         '200':
-          description: The domain's outcome and the account after it
+          description: The domain's outcome and the account after it (an end user's token gets the outcome only)
           content:
             application/json:
               schema:
@@ -3875,6 +4071,7 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/ReachQuota' }
         '500': { $ref: '#/components/responses/Error' }
         '502': { $ref: '#/components/responses/Error' }
@@ -4077,10 +4274,11 @@ paths:
                     "Use another account." A connect sign-in for a domain that a
                     saved key may already act for (`GET /connections/{id}/saved-access`)
                     is refused with `409` `saved_access_available`, before anything
-                    is started; `true` signs in anyway. Never needed by an end
-                    user's widget token, which is never refused (it may be
-                    offered its own key by the domain check, but that is not
-                    a refusal yet).
+                    is started; `true` signs in anyway. An end user's widget
+                    token is refused the same way when it is offered its own
+                    key (`GET /connections/{id}/saved-access` lists it): the
+                    widget then offers the key, and sends `true` when the end
+                    user chooses another account.
       responses:
         '428': { $ref: '#/components/responses/Error' }
         '200':
@@ -4319,7 +4517,8 @@ paths:
                     is refused with `409` `saved_access_available`, before a
                     session row exists or a browser is paid for; `true` signs in
                     anyway. A reconnect and a nameserver session are never
-                    refused, and neither is an end user's widget token.
+                    refused. An end user's widget token is refused when it is
+                    offered its own key, as for any other caller.
                 widget_session_id:
                   type: string
                   description: >-
@@ -4373,7 +4572,10 @@ paths:
             this domain, `browser_reconnect_unavailable`: `mode: reconnect`
             for a connection that has no lasting API key CustomDomain™ made, or
             whose provider cannot make one now, or `saved_access_available`: a
-            kept key can already act for this domain (see `new_sign_in`).
+            kept key can already act for this domain (see `new_sign_in`; for
+            an end user's widget token, the key is its own, listed by `GET
+            /connections/{id}/saved-access`, and it is used with
+            `POST /connections/{id}:use-saved-access`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5676,7 +5878,7 @@ paths:
                 pool_id: { type: string, description: 'The identity pool id (`gcpdns`).' }
                 provider_id: { type: string, description: 'The identity provider id in that pool (`gcpdns`).' }
                 service_account: { type: string, description: 'The service account email (`gcpdns`).' }
-                zone: { type: string, description: The zone, the connection's domain or a parent of it. }
+                zone: { type: string, description: "The zone, the connection's domain or a parent of it." }
       responses:
         '200':
           description: The steps to show the customer.
@@ -5757,6 +5959,16 @@ paths:
         `email_error: "not_sent"`, so the widget can offer to copy it instead.
 
 
+        **Retrying safely.** Send an `Idempotency-Key` where the workspace has
+        idempotency switched on, and a repeat of the same request answers the
+        first `201` again with `Idempotency-Replayed: true`: the same `link`,
+        no second link, no second email and no send budget spent. The replay
+        carries the first answer's `emailed_to` or `email_error` as it was, so
+        a first send that failed is not retried by the key; make a new
+        request with a new key for that. A request refused before the link is
+        made (a malformed address, the send limit) gives the key back.
+
+
         **From a server.** An API key mints a link for `application_id` (an
         application in the key's tenant, 404 otherwise) or for the key's own
         application, and the teammate's flow then connects the domain into that
@@ -5806,6 +6018,8 @@ paths:
       security:
         - widgetJWT: []
         - apiKey: []
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -5851,7 +6065,11 @@ paths:
       responses:
         '428': { $ref: '#/components/responses/Error' }
         '201':
-          description: Share link minted (and, with recipient_email, the email attempted)
+          description: Share link minted (and, with recipient_email, the email attempted). A replay of the same key answers the same `201` and sends nothing.
+          headers:
+            Idempotency-Replayed:
+              description: 'Set to `true` when this is the stored answer of an earlier request with the same key.'
+              schema: { type: string, enum: ['true'] }
           content:
             application/json:
               schema:
@@ -6209,6 +6427,55 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  /applications/{id}/allowed-origins:
+    get:
+      operationId: getAllowedOrigins
+      summary: The web origins an application allows
+      description: >-
+        Requires `app:read`.
+      tags: [Applications]
+      security:
+        - apiKey: []
+        - managementKey: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: The origins.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AllowedOrigins' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: putAllowedOrigins
+      summary: Save the web origins an application allows
+      description: >-
+        Replaces the list; an empty list clears it. Each origin is `https://host` or `https://host:port`, with no path,
+        query or wildcard, at most 20. Requires `app:write`.
+      tags: [Applications]
+      security:
+        - apiKey: []
+        - managementKey: []
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AllowedOrigins' }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AllowedOrigins' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /applications/{id}/email-sender:
     get:
       operationId: getEmailSender
@@ -6413,9 +6680,13 @@ paths:
         browser sessions started in the window: the funnel per provider, the
         failures by reason, and the same with and without a vendor proxy. Both
         are scoped like the rest, to the key's workspace and `app_id` when
-        given. API key; any member role.
+        given. The funnel and connection counts are folded by the database over
+        the whole window, with no cap on sessions or connections; `truncated` is
+        true only when the window held more distinct groups than one read
+        returns (200000). API key; any member role. A delegated agent token needs `stats:read`.
       security:
         - apiKey: []
+        - agentToken: ['stats:read']
       parameters:
         - { name: days, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 180, default: 30 } }
         - { name: app_id, in: query, required: false, schema: { type: string } }
@@ -6427,6 +6698,7 @@ paths:
               schema: { $ref: '#/components/schemas/ConnectAnalytics' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
   /analytics/secure-sign-in:
@@ -6476,7 +6748,8 @@ paths:
         the furthest stage it reached, the plain reason it stopped, the last
         step logged before the end and the seconds from start to end. `connection_id`
         narrows to one domain's sessions, `provider` to one DNS provider. Pick
-        a row's `id` for its timeline. API key; any member role.
+        a row's `id` for its timeline. `next_cursor` is present while older
+        sessions remain; pass it back as `cursor` for the next page. API key; any member role.
       security:
         - apiKey: []
       parameters:
@@ -6485,6 +6758,11 @@ paths:
         - { name: connection_id, in: query, required: false, schema: { type: string } }
         - { name: provider, in: query, required: false, schema: { type: string } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor taken verbatim from a previous response's `next_cursor`. Omit for the first page. A malformed cursor is a `400`.
+          schema: { type: string }
       responses:
         '200':
           description: The sessions
@@ -6497,6 +6775,9 @@ paths:
                   sessions:
                     type: array
                     items: { $ref: '#/components/schemas/SecureSignInSession' }
+                  next_cursor:
+                    type: string
+                    description: Present only when further rows remain. Pass it back as `?cursor=` to fetch the next page.
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -6614,9 +6895,7 @@ paths:
     # POST /v1/sharing/connect.
     servers:
       - url: https://api.customdomain.ai
-        description: Hosted control-plane (share links are not under /v1)
-      - url: http://localhost:8080
-        description: Local control-plane
+        description: CustomDomain™ API (share links are not under /v1)
     get:
       operationId: getSharedFlow
       summary: Read a share link's server-side prefill (token is the bearer credential)
@@ -6964,7 +7243,7 @@ paths:
     post:
       operationId: checkRecords
       summary: Check declared baseline records against live public DNS
-      tags: [Monitor]
+      tags: [Monitoring]
       description: >-
         Resolves each baseline record and reports whether it is still present.
         This is what the SDK's `checkRecords` rides on. Read-only; performs no
@@ -7010,7 +7289,7 @@ paths:
     get:
       operationId: listMonitoredDomains
       summary: Every domain of the workspace with its last drift check
-      tags: [Monitor]
+      tags: [Monitoring]
       description: >-
         The monitoring state of the domains in the API key's workspace (or
         one application with `app_id`), the ones needing attention first, a
@@ -7081,12 +7360,18 @@ paths:
       summary: Register a webhook endpoint (secret returned once)
       tags: [Webhooks]
       description: >-
-        Registers an HTTPS receiver under the calling application. The `secret`
-        (`whsec_…`) is returned ONCE. Store it to verify signatures. An empty
-        `events` array subscribes to all events; `"*"` also matches all. An event from a test run made in the console carries `"test": true`, as one from a Sandbox application carries `"sandbox": true`; skip both. Delivery is at least once and order is not guaranteed: drop a repeat by the event id (`id` in the body, also sent as `CustomDomain-Event-Id`; `X-JE-Event-Id` carries the same value for now) and order events by `created_at`. A delegated agent token needs `app:write`.
+        Registers an HTTPS receiver under the calling application, or under the application `application_id` names when the caller is an API key or an agent token and the application is one of its workspace's. The `secret`
+        (`whsec_…`) is returned ONCE. Store it to verify signatures (the signature header can hold more than one value, joined by a comma, while a secret is rotated: accept the delivery when any one matches). An empty
+        `events` array subscribes to all events; `"*"` also matches all; a name outside the event list is refused with 400. An application holds at most 20 endpoints and a `url` is at most 2048 characters; past either, the request is refused with 400. An event from a test run made in the console carries `"test": true`, as one from a Sandbox application carries `"sandbox": true`; skip both. Delivery is at least once and order is not guaranteed: drop a repeat by the event id (`id` in the body, also sent as `CustomDomain-Event-Id`; `X-JE-Event-Id` carries the same value for now) and order events by `created_at`. A delegated agent token needs `app:write`.
+
+
+        Accepts an optional `Idempotency-Key`: a replay answers the first `201` again with the same `secret` and
+        makes no second endpoint. The same key sent by another caller of the application is refused `422`.
       security:
         - widgetJWT: []
         - agentToken: ['app:write']
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -7095,6 +7380,9 @@ paths:
               type: object
               required: [url]
               properties:
+                application_id:
+                  type: string
+                  description: Optional. The application the endpoint belongs to; left out, the caller's own. An application outside the caller's workspace answers `404`, and a widget token or a Sandbox credential may name only its own.
                 url: { type: string, format: uri }
                 events:
                   type: array
@@ -7199,13 +7487,19 @@ paths:
                       - webhook.test
       responses:
         '201':
-          description: Created (secret returned once)
+          description: 'Created (secret returned once). A replay of the same `Idempotency-Key` answers `201` with `Idempotency-Replayed: true`.'
+          headers:
+            Idempotency-Replayed:
+              description: 'Set to `true` when this is the stored answer of an earlier request with the same key.'
+              schema: { type: string, enum: ['true'] }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/WebhookEndpoint' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
     get:
       operationId: listWebhooks
@@ -7259,11 +7553,70 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
   /webhooks/{id}:
+    get:
+      operationId: getWebhook
+      summary: Get one webhook endpoint
+      description: >-
+        One endpoint, without its secret. An API key or an agent token reaches an endpoint of any live application of
+        its workspace (a test mode application's endpoint is read with its own key); a widget token only its own
+        application's. An id outside that reach answers `404`. A delegated agent token needs `app:read`.
+      tags: [Webhooks]
+      security:
+        - widgetJWT: []
+        - apiKey: []
+        - agentToken: ['app:read']
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: The endpoint, without its secret
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookEndpoint' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: updateWebhook
+      summary: Change a webhook endpoint's URL or events
+      description: >-
+        Changes the `url`, the `events`, or both, and keeps the endpoint's id and signing secret; the answer carries no
+        secret. A field left out keeps its value; an empty `events` array subscribes to all events. The same checks as
+        registering apply (an https URL of at most 2048 characters, event names from the list). An API key or an agent
+        token reaches an endpoint of any application of its workspace; a widget token only its own application's. The
+        change is audited as `webhook.endpoint_updated`. A delegated agent token needs `app:write`.
+      tags: [Webhooks]
+      security:
+        - widgetJWT: []
+        - apiKey: []
+        - agentToken: ['app:write']
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: string, format: uri }
+                events:
+                  type: array
+                  description: Event types to subscribe to, as when registering; empty subscribes to all events.
+                  items: { type: string }
+      responses:
+        '200':
+          description: The endpoint, without its secret
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookEndpoint' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteWebhook
       summary: Delete a webhook endpoint
       description: >-
-        A delegated agent token needs `app:write`.
+        A delegated agent token needs `app:write`. An API key or an agent token reaches an endpoint of any application of its workspace.
       tags: [Webhooks]
       security:
         - widgetJWT: []
@@ -7689,10 +8042,10 @@ paths:
 
         `promotion_code` is optional: the text a customer typed, at most 64
         characters (never a `promo_` id). It is checked here, before
-        the billing provider is asked for a session, and only CustomDomain's own codes are
+        the billing provider is asked for a session, and only CustomDomain™'s own codes are
         taken (made through the operator console, or limited to this
         deployment's products), because a billing account can be shared
-        with other products. A code that is not CustomDomain's, does not exist
+        with other products. A code that is not CustomDomain™'s, does not exist
         or is no longer active is a `404`, the same for all three, and no
         session is created; a CustomDomain code that the billing provider will not give this
         order (a first order only code, a minimum amount) is a `400`. The code
@@ -7874,7 +8227,7 @@ paths:
     get:
       operationId: getBuildsStatus
       summary: Which builds features are available
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Which parts of builds are available to the workspace, and whether the
         caller may manage them (`can_manage`, true for owners and admins). It
@@ -7907,7 +8260,7 @@ paths:
     post:
       operationId: connectBuildsGitHub
       summary: Start connecting a GitHub account (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Returns the address where the person installs the CustomDomain™
         GitHub App. The address works once and for 15 minutes; open it in the
@@ -7943,7 +8296,7 @@ paths:
     get:
       operationId: buildsGitHubCallback
       summary: Where GitHub sends the person back
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Only GitHub calls this, after the install. It answers a redirect to the
         console's Integrate page with `github=connected`, `pending` (an
@@ -7967,7 +8320,7 @@ paths:
     get:
       operationId: buildsGitHubLaunch
       summary: Install launch (public; authenticated by the state)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         The first page the install address opens when `install_url` points
         here. It ties the install to this browser and redirects to GitHub. Not a
@@ -7988,7 +8341,7 @@ paths:
     get:
       operationId: listBuildsGitHubInstallations
       summary: The workspace's GitHub connections (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         One entry per connected GitHub account. A request waiting for an
         organization owner has `id` 0 and status `pending_approval`. A request
@@ -8014,7 +8367,7 @@ paths:
     delete:
       operationId: deleteBuildsGitHubInstallation
       summary: Disconnect a GitHub account (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: Removes the connection and the repository links that use it.
       security:
         - apiKey: []
@@ -8031,7 +8384,7 @@ paths:
     post:
       operationId: syncBuildsGitHubInstallation
       summary: Refresh a GitHub connection's repositories (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       security:
         - apiKey: []
       parameters:
@@ -8055,7 +8408,7 @@ paths:
     get:
       operationId: listBuildsGitHubRepositories
       summary: The repositories a GitHub connection can see (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       security:
         - apiKey: []
       parameters:
@@ -8080,8 +8433,8 @@ paths:
                         private: { type: boolean }
                         default_branch: { type: string }
                         status: { type: string }
-                        linked_application_id: { type: string, nullable: true }
-                  synced_at: { type: string, format: date-time, nullable: true }
+                        linked_application_id: { type: [string, 'null'] }
+                  synced_at: { type: [string, 'null'], format: date-time }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -8090,7 +8443,7 @@ paths:
     post:
       operationId: changeBuildsGitHubRepositories
       summary: Add or remove repositories (not available yet)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Answers `501 not_enabled` for now. Change repositories on the GitHub page
         named by the installation's `html_url`.
@@ -8116,7 +8469,7 @@ paths:
     get:
       operationId: getBuildsApplication
       summary: An application's builds overview (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         The application's origin, its GitHub repository and deploy project when
         linked, and `dns_platforms`, the deploy platforms where the workspace
@@ -8134,28 +8487,24 @@ paths:
                 type: object
                 required: [origin, github, deploy, dns_platforms, phase]
                 properties:
-                  origin: { type: string, nullable: true }
+                  origin: { type: [string, 'null'] }
                   github:
-                    type: object
-                    nullable: true
+                    type: [object, 'null']
                     required: [installation_id, repository]
                     properties:
                       installation_id: { type: integer, format: int64 }
                       repository:
-                        type: object
-                        nullable: true
+                        type: [object, 'null']
                         required: [repo_id, full_name]
                         properties:
                           repo_id: { type: integer, format: int64 }
                           full_name: { type: string }
                   deploy:
-                    type: object
-                    nullable: true
+                    type: [object, 'null']
                     properties:
                       account_id: { type: string }
                       project:
-                        type: object
-                        nullable: true
+                        type: [object, 'null']
                         properties:
                           external_project_id: { type: string }
                           name: { type: string }
@@ -8168,7 +8517,7 @@ paths:
     put:
       operationId: putBuildsApplicationRepository
       summary: Link an application to a repository (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         The repository must be one the GitHub connection already sees.
         `409 installation_pending` while an organization owner has not approved
@@ -8210,7 +8559,7 @@ paths:
     delete:
       operationId: deleteBuildsApplicationRepository
       summary: Remove an application's repository link (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       security:
         - apiKey: []
       parameters:
@@ -8225,7 +8574,7 @@ paths:
     get:
       operationId: listBuildsDeployPlatforms
       summary: The hosting platforms that can be connected
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         The platforms in display order, whether each is on for the workspace
         (`enabled`) and whether it can be connected now (`available`). `method`
@@ -8248,7 +8597,7 @@ paths:
     post:
       operationId: startBuildsDeployConnect
       summary: Start connecting a hosting platform
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         For a platform with sign-in (`kind: redirect`), returns the address to
         open so the person can sign in at the platform and allow access; open it
@@ -8318,7 +8667,7 @@ paths:
     post:
       operationId: completeBuildsDeployConnect
       summary: Finish connecting a role or guided hosting platform
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Finishes a connect started with `kind: role` or `kind: guide`, with the
         `state` that start returned (single use, for the same workspace and
@@ -8362,7 +8711,7 @@ paths:
     get:
       operationId: buildsDeployCallback
       summary: Platform sign-in return address (public; authenticated by the signed state)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Where the platform sends the person back. It is not a bearer
         authenticated endpoint: the signed, single use `state` is the
@@ -8378,13 +8727,13 @@ paths:
         - { name: error, in: query, schema: { type: string } }
       responses:
         '302': { description: Redirect to the console }
-        '400': { description: The link is invalid, expired or already used }
+        '400': { description: "The link is invalid, expired or already used" }
         '503': { description: Sign-in is not set up }
   /builds/access:
     get:
       operationId: getBuildsAccess
       summary: Access held for builds
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         What the workspace has given access to, for the access panel: each
         active GitHub installation with its permission names and levels, and
@@ -8435,7 +8784,7 @@ paths:
     get:
       operationId: listBuildsDeployAccounts
       summary: Connected hosting accounts
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         The workspace's connected hosting accounts. No credential is ever
         returned. Owners and admins only.
@@ -8457,7 +8806,7 @@ paths:
     post:
       operationId: syncBuildsDeployAccount
       summary: Refresh what is known about a hosting account
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Starts a refresh and answers at once with a job id. `409
         reconnect_needed` when the account has to be connected again.
@@ -8484,7 +8833,7 @@ paths:
     delete:
       operationId: deleteBuildsDeployAccount
       summary: Disconnect a hosting account
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Removes the account and its saved access, and withdraws the access at
         the platform where the platform allows it.
@@ -8502,7 +8851,7 @@ paths:
     get:
       operationId: listBuildsDeployProjects
       summary: Projects of a hosting account
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         The projects found at the last refresh: names, the repository, domains
         and the names of the variables. A variable's value is never returned.
@@ -8531,7 +8880,7 @@ paths:
     put:
       operationId: linkBuildsDeployProject
       summary: Link an application to a hosting project
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Links the application to one project of a connected account. The
         project must be one found at the last refresh. A second call replaces
@@ -8571,7 +8920,7 @@ paths:
     delete:
       operationId: unlinkBuildsDeployProject
       summary: Remove an application's hosting project link
-      tags: [Builds]
+      tags: [Hosting]
       description: Removes the link. No link is not an error.
       security:
         - apiKey: []
@@ -8587,7 +8936,7 @@ paths:
     post:
       operationId: startBuildsProfile
       summary: Read the linked repository (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Reads the application's linked repository at the head of its default
         branch and describes its stack, in the background. `202` with a new
@@ -8617,7 +8966,7 @@ paths:
     get:
       operationId: getBuildsProfile
       summary: The application's newest repository profile (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       security:
         - apiKey: []
       parameters:
@@ -8636,7 +8985,7 @@ paths:
     post:
       operationId: proposeBuildsPlan
       summary: Plan the install (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Plans the change that adds CustomDomain™ to the repository, for the
         newest ready profile, in the background. `202` with a new plan, or
@@ -8665,7 +9014,7 @@ paths:
     get:
       operationId: getBuildsPlan
       summary: The application's newest install plan (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         The planned change as a diff, the checks it passed, or the manual
         steps when it cannot be made for you.
@@ -8687,7 +9036,7 @@ paths:
     post:
       operationId: startBuildsRun
       summary: Install a plan (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Installs the plan named by `plan_id`, which must be the newest and
         ready: checks it, opens a draft pull request, and sets the
@@ -8730,12 +9079,24 @@ paths:
     get:
       operationId: listBuildsRuns
       summary: The application's recent install runs (owners and admins)
-      tags: [Builds]
-      description: Newest first, at most 20.
+      tags: [Hosting]
+      description: >-
+        Newest first. Without `limit` and `cursor` the newest 20 come back. With either, the answer pages through the
+        newest 100 runs and carries `next_cursor` while more remain.
       security:
         - apiKey: []
       parameters:
         - { name: app_id, in: path, required: true, schema: { type: string } }
+        - name: limit
+          in: query
+          required: false
+          description: Rows per page, 1 to 200 (larger values are clamped); a page holds 50 rows unless you set this. Sending `limit` or `cursor` starts paging.
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor taken verbatim from a previous response's `next_cursor`. Omit for the first page. A malformed cursor is a `400`.
+          schema: { type: string }
       responses:
         '200':
           description: Runs
@@ -8746,6 +9107,10 @@ paths:
                 required: [runs]
                 properties:
                   runs: { type: array, items: { $ref: '#/components/schemas/BuildsRun' } }
+                  next_cursor:
+                    type: string
+                    description: Present only when further rows remain. Pass it back as `?cursor=` to fetch the next page.
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
@@ -8754,7 +9119,7 @@ paths:
     get:
       operationId: getBuildsRun
       summary: An install run and its steps (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       security:
         - apiKey: []
       parameters:
@@ -8774,7 +9139,7 @@ paths:
     post:
       operationId: cancelBuildsRun
       summary: Stop an install run (owners and admins)
-      tags: [Builds]
+      tags: [Hosting]
       description: >-
         Stops a run before it opens the pull request. Once the pull request is
         open it is `409 conflict`: close the pull request on GitHub instead,
@@ -8800,9 +9165,23 @@ paths:
       operationId: listBillingInvoices
       summary: The workspace's recent invoices (owners and admins)
       tags: [Billing]
-      description: Read from the billing provider, newest first. Requires `billing:manage`.
+      description: >-
+        Read from the billing provider, newest first. Without `limit` and `cursor` the newest 24 come back. With
+        either, the answer pages through the newest 100 invoices and carries `next_cursor` while more remain.
+        Requires `billing:manage`.
       security:
         - apiKey: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Rows per page, 1 to 200 (larger values are clamped); a page holds 50 rows unless you set this. Sending `limit` or `cursor` starts paging.
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor taken verbatim from a previous response's `next_cursor`. Omit for the first page. A malformed cursor is a `400`.
+          schema: { type: string }
       responses:
         '200':
           description: Invoices
@@ -8814,6 +9193,10 @@ paths:
                   invoices:
                     type: array
                     items: { $ref: '#/components/schemas/Invoice' }
+                  next_cursor:
+                    type: string
+                    description: Present only when further rows remain. Pass it back as `?cursor=` to fetch the next page.
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
@@ -8965,7 +9348,9 @@ paths:
       description: >-
         The workspace the key belongs to, the role it acts with, and the kind
         of key: a member's key (with that member), the workspace default key,
-        or another workspace key. Any role may call it.
+        or another workspace key. Any role may call it. Where deleting the workspace is enabled (`POST /workspace:delete`
+        answers rather than 404), `deletion` also says whether the workspace is waiting to be deleted and until when it
+        can be restored; elsewhere it is left out.
       security:
         - apiKey: []
       responses:
@@ -8991,13 +9376,14 @@ paths:
                       id: { type: string }
                       email: { type: string }
                       role: { $ref: '#/components/schemas/Role' }
+                  deletion: { $ref: '#/components/schemas/WorkspaceDeletion' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
   /limits:
     get:
       operationId: getLimits
       summary: Request limits and current use
-      tags: [Enterprise]
+      tags: [Audit history]
       description: >-
         The request budgets that apply to the calling key and its workspace,
         with what each has used. Any role may call it.
@@ -9035,7 +9421,7 @@ paths:
     get:
       operationId: getRbac
       summary: Role / permission matrix (static reference)
-      tags: [Enterprise]
+      tags: [Audit history]
       security: []
       responses:
         '200':
@@ -9044,7 +9430,7 @@ paths:
     get:
       operationId: exportAudit
       summary: Export the workspace's whole audit log as a file
-      tags: [Enterprise]
+      tags: [Audit history]
       description: >-
         Every event of the caller's workspace, newest first, as CSV (the
         default) or JSON lines. The row count equals `X-Audit-Total`. Needs an
@@ -9080,7 +9466,7 @@ paths:
     get:
       operationId: getAudit
       summary: Audit log (tenant-scoped for tenant credentials; full log for the management key)
-      tags: [Enterprise]
+      tags: [Audit history]
       description: >-
         The most recent events of the caller's workspace. With a key held by an
         owner or admin, events are returned as recorded. With a member's or a
@@ -9131,7 +9517,7 @@ paths:
     post:
       operationId: recordAuditEvent
       summary: Record an audit event for a change made in the console
-      tags: [Enterprise]
+      tags: [Audit history]
       description: >-
         Ingest for the few mutations that happen in the customer console's own
         database, so the control plane never sees them. Everything the control
@@ -9168,6 +9554,7 @@ paths:
                   enum:
                     - whitelabel.configured
                     - api_key.default_revealed
+                    - app.widget_design_published
                     - user.disabled
                     - user.enabled
                     - user.sessions_revoked
@@ -9182,8 +9569,9 @@ paths:
                     - user.restored
                   description: >-
                     The console-recordable verb. With an API key only
-                    `whitelabel.configured` and `api_key.default_revealed`; with
-                    the provisioning secret only the others. Any other value is
+                    `whitelabel.configured`, `api_key.default_revealed` and
+                    `app.widget_design_published`; with the provisioning secret
+                    only the others. Any other value is
                     refused with `400`.
                 tenant_id:
                   type: string
@@ -9228,7 +9616,7 @@ paths:
     get:
       operationId: getConnectionCertificate
       summary: Read the mirrored TLS certificate status for a connection's domain
-      tags: [Secure]
+      tags: [Serving and HTTPS]
       description: >-
         The control-plane's read-mirror of the edge certificate store for this
         connection's domain. `404` when no certificate is tracked yet.
@@ -9260,7 +9648,7 @@ paths:
     delete:
       operationId: deprovisionConnectionCertificate
       summary: Deprovision a connection's certificate (drop the mirror, stop managing)
-      tags: [Secure]
+      tags: [Serving and HTTPS]
       description: >-
         Drops the mirror row and clears `secure_root_domain`; the edge stops
         managing the certificate on its next reconcile. A row another
@@ -9278,7 +9666,7 @@ paths:
     get:
       operationId: getConnectionCertificateEligibility
       summary: Whether a certificate can be issued for this connection yet
-      tags: [Secure]
+      tags: [Serving and HTTPS]
       description: >-
         Advisory: a certificate is only issuable once the domain points at the
         edge (connection `live` or `propagating`). The widget/console uses this
@@ -9309,7 +9697,7 @@ paths:
     post:
       operationId: provisionConnectionCertificate
       summary: Record intent to issue an edge-managed certificate
-      tags: [Secure]
+      tags: [Serving and HTTPS]
       description: >-
         Creates/updates the mirror row as `pending` + managed. The edge performs
         the actual ACME issuance on first handshake and reports back. Optionally
@@ -9347,7 +9735,7 @@ paths:
     post:
       operationId: renewConnectionCertificate
       summary: Mark a connection's certificate for renewal
-      tags: [Secure]
+      tags: [Serving and HTTPS]
       description: >-
         Records the operator-requested renew and surfaces `renewing`. The edge's
         autocert manager performs the actual renewal ahead of expiry.
@@ -9371,7 +9759,7 @@ paths:
     post:
       operationId: importConnectionCertificate
       summary: Record an operator-supplied (externally obtained) certificate's metadata
-      tags: [Secure]
+      tags: [Serving and HTTPS]
       description: >-
         Mirrors the status + validity window of an external certificate for
         display (`managed=false`, so the edge does not ACME-renew it). Private
@@ -9412,7 +9800,7 @@ paths:
     get:
       operationId: listCertificates
       summary: List the certificates tracked for the caller's application
-      tags: [Secure]
+      tags: [Serving and HTTPS]
       security:
         - widgetJWT: []
         - apiKey: []
@@ -9455,7 +9843,7 @@ paths:
     get:
       operationId: getConnectionPower
       summary: Read a connection's Power (edge reverse-proxy) configuration
-      tags: [Power]
+      tags: [Routing]
       description: >-
         A widget token must be the connection's end user: a connection that
         names another end user than the token's `end_user_ref`, or names one
@@ -9483,7 +9871,7 @@ paths:
     post:
       operationId: enableConnectionPower
       summary: Enable Power (register the origin + redirect/root-path config)
-      tags: [Power]
+      tags: [Routing]
       description: >-
         Registers the origin the edge reverse-proxies to (SSRF-validated) plus
         the redirect / root-path config the ask answer carries. `application_url`
@@ -9527,7 +9915,7 @@ paths:
     delete:
       operationId: disableConnectionPower
       summary: Remove Power (drop the origin, clear config, tear down the cert)
-      tags: [Power]
+      tags: [Routing]
       security:
         - widgetJWT: []
         - apiKey: []
@@ -9563,7 +9951,7 @@ paths:
     get:
       operationId: getApplicationDefaultOrigin
       summary: The application-wide default origin
-      tags: [Power]
+      tags: [Routing]
       description: >-
         The origin the edge proxies to for any of this application's connections
         that have no origin of their own. Resolution order is: the connection's
@@ -9590,7 +9978,7 @@ paths:
     put:
       operationId: setApplicationDefaultOrigin
       summary: Set or clear the application-wide default origin
-      tags: [Power]
+      tags: [Routing]
       description: >-
         Send `default_origin: ""` to clear it. The value is validated by the same
         guard a per-connection origin gets, and the edge re-validates the
@@ -9610,7 +9998,7 @@ paths:
               properties:
                 default_origin:
                   type: string
-                  description: Absolute http(s) URL, or "" to clear.
+                  description: Absolute URL that must use https, or "" to clear.
                   example: https://app.yourcompany.com
       responses:
         '200':
@@ -9652,7 +10040,7 @@ paths:
                     properties:
                       seen: { type: boolean, description: 'The widget has opened on a page of your own.' }
                       origin: { type: string, description: 'That page''s origin (scheme, host and port), or empty.' }
-                      at: { type: string, format: date-time, nullable: true, description: 'When it first opened there, or null.' }
+                      at: { type: [string, 'null'], format: date-time, description: 'When it first opened there, or null.' }
                       sandbox: { type: boolean, description: 'It was a Sandbox application.' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -9740,7 +10128,7 @@ paths:
     get:
       operationId: getConnectionPowerEligibility
       summary: Whether Power can be enabled for this connection yet
-      tags: [Power]
+      tags: [Routing]
       description: >-
         Power needs the domain pointing at the edge (connection `live` or
         `propagating`) so the reverse proxy receives its traffic.
@@ -9770,7 +10158,7 @@ paths:
     post:
       operationId: repowerConnection
       summary: Update an existing Power configuration
-      tags: [Power]
+      tags: [Routing]
       description: >-
         Update the origin and/or config. Omitting `application_url` keeps the
         current origin (unlike enable, which requires it).
@@ -9814,7 +10202,7 @@ paths:
     get:
       operationId: listPoweredConnections
       summary: List the caller app's powered connections
-      tags: [Power]
+      tags: [Routing]
       security:
         - widgetJWT: []
         - apiKey: []
@@ -9864,9 +10252,18 @@ paths:
         the number an operator set, without one; the rest of a list are
         reported `failed` with the reason, one by one, until it starts its
         trial.
+
+
+        Accepts an optional `Idempotency-Key`. A replay of the same key and the
+        same set of domains answers the first result again. A result that has a
+        `failed` domain is not kept, so the same key may be sent again: the
+        domains that were connected come back as `already` and the failed ones
+        are tried again.
       security:
         - widgetJWT: []
         - apiKey: []
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -9909,7 +10306,11 @@ paths:
                     A widget token may only name its own application.
       responses:
         '200':
-          description: Per-domain results
+          description: 'Per-domain results. A replay of the same `Idempotency-Key` answers the stored result with `Idempotency-Replayed: true`.'
+          headers:
+            Idempotency-Replayed:
+              description: 'Set to `true` when this is the stored answer of an earlier request with the same key.'
+              schema: { type: string, enum: ['true'] }
           content:
             application/json:
               schema:
@@ -9920,6 +10321,8 @@ paths:
                     items: { $ref: '#/components/schemas/BulkResult' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
   /provider-accounts:
     post:
       operationId: createProviderAccount
@@ -10213,7 +10616,7 @@ paths:
                   type: string
                   enum: [cb-1, cb-2, cb-3, cb-4]
                   description: The id of the consent text the person was shown, as for `browser:start`.
-                locale: { type: string, description: The language the popup reads in, a plain code such as `en`. Defaults to `en`. }
+                locale: { type: string, description: "The language the popup reads in, a plain code such as `en`. Defaults to `en`." }
                 viewport_hint:
                   type: object
                   description: The size of the popup's live area, used as for `browser:start`.
@@ -10946,6 +11349,93 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /provider-accounts/key-tasks:
+    get:
+      operationId: listProviderKeyTasks
+      summary: Removed keys still to delete at the provider
+      tags: [Provider accounts]
+      description: >-
+        Removing a pasted provider key deletes the copy kept here. Where the
+        provider did not delete the key itself (it has no call for that, or it
+        refused), a task is kept for the person: the key still works at the
+        provider until they delete it there. This lists the workspace's open
+        tasks, newest first, at most 200 (`more` is true when the list was
+        cut); `status=all` adds the done ones. A task never holds the key.
+        Tasks are only made while the `provider_key_revoke` setting is
+        enforced. Any member may read.
+      security:
+        - apiKey: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, all], default: open }
+      responses:
+        '200':
+          description: The tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks, more]
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      type: object
+                      required: [account_id, provider, label, reason, status, created_at]
+                      properties:
+                        account_id: { type: string, description: The id the removed provider account had }
+                        provider: { type: string }
+                        label: { type: string, description: The name the account had }
+                        reason: { type: string, description: "A short code: `no_revoke_call`, `http_NNN`, `timeout` or `failed`. Never the provider's words." }
+                        revoke_url: { type: string, description: "The provider's page where the key is deleted, when it has one" }
+                        status: { type: string, enum: [open, done] }
+                        created_at: { type: string, format: date-time }
+                        done_at: { type: string, format: date-time }
+                  more: { type: boolean }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /provider-accounts/key-tasks/{id}/done:
+    post:
+      operationId: completeProviderKeyTask
+      summary: Mark a removed key as deleted at the provider
+      tags: [Provider accounts]
+      description: >-
+        The person says they deleted the key at the provider. `{id}` is the
+        task's `account_id`. Nothing is asked of the provider. Marking a task
+        that is already done answers the same `200`. A viewer gets `403`; a
+        task that is not the workspace's answers `404`.
+      security:
+        - apiKey: []
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: The task, done
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [task]
+                properties:
+                  task:
+                    type: object
+                    required: [account_id, provider, label, reason, status, created_at]
+                    properties:
+                      account_id: { type: string, description: The id the removed provider account had }
+                      provider: { type: string }
+                      label: { type: string, description: The name the account had }
+                      reason: { type: string, description: "A short code: `no_revoke_call`, `http_NNN`, `timeout` or `failed`. Never the provider's words." }
+                      revoke_url: { type: string, description: "The provider's page where the key is deleted, when it has one" }
+                      status: { type: string, enum: [open, done] }
+                      created_at: { type: string, format: date-time }
+                      done_at: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
   /providers/{provider}/zones:list:
     post:
       operationId: listProviderZones
@@ -10953,9 +11443,9 @@ paths:
       tags: [Providers]
       description: >-
         For the bulk-connect picker. The credential is used once to list zones
-        and is never persisted here. `422` (`list_not_supported`) when the
-        adapter can't enumerate zones; the console degrades to single-domain
-        connect.
+        and is never persisted here. `422` with code `list_not_supported` (the
+        standard error body, the provider named in `details`) when the adapter
+        can't enumerate zones; the console degrades to single-domain connect.
       security:
         - widgetJWT: []
       parameters:
@@ -10990,16 +11480,7 @@ paths:
                     items: { type: string }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
-        '422':
-          description: The provider can't enumerate zones
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  error: { type: string, examples: [list_not_supported] }
-                  provider: { type: string }
-                  message: { type: string }
+        '422': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
   # ------------------------------------------------------------------ Registrar (purchase flow)
@@ -11031,8 +11512,17 @@ paths:
         `elements` request answers `embedded` when the billing provider could not create an
         Elements session, so read it before mounting anything. Any other
         `ui_mode`, `hosted` included, is a 400.
+
+
+        **Retrying safely.** Send an `Idempotency-Key` where the workspace has
+        idempotency switched on, and a repeat of the same request answers the
+        first session again with `Idempotency-Replayed: true`, so a double
+        submit never opens a second payment. A request that fails before a
+        session exists gives the key back, and a retry runs again.
       security:
         - widgetJWT: []
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -11053,7 +11543,11 @@ paths:
                 ui_mode: { type: string, enum: [embedded, elements], default: embedded, description: 'How the payment is shown. Leave it out (or send null or an empty string) for embedded: a domain payment has no redirect flow. Never send `hosted`.' }
       responses:
         '200':
-          description: Checkout session (embedded or elements)
+          description: Checkout session (embedded or elements). A replay of the same key answers the same session.
+          headers:
+            Idempotency-Replayed:
+              description: 'Set to `true` when this is the stored answer of an earlier request with the same key.'
+              schema: { type: string, enum: ['true'] }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CheckoutSession' }
@@ -11135,6 +11629,11 @@ paths:
         tenant, or of one with `app_id` (another tenant's id answers `404`). A
         widget token minted with scope `app`, or a delegated agent token with
         `domains:read`, lists its own application's orders.
+
+
+        **The list is paged and always bounded.** Follow `next_cursor` until it
+        is absent to read every order. Before this the list was cut at 500 rows
+        with no sign that rows were missing.
       tags: [Registrar]
       security:
         - widgetJWT: []
@@ -11146,9 +11645,19 @@ paths:
           required: false
           description: With a tenant API key, list the orders of this one application of the tenant.
           schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          description: Orders per page. Defaults to 500; values above 1000 are clamped to 1000.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 500 }
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor taken verbatim from a previous response's `next_cursor`. Omit for the first page. A cursor that is not one of ours is a `400`.
+          schema: { type: string }
       responses:
         '200':
-          description: Orders
+          description: One page of orders, newest first
           content:
             application/json:
               schema:
@@ -11158,7 +11667,13 @@ paths:
                   orders:
                     type: array
                     items: { $ref: '#/components/schemas/SellOrderView' }
-                  count: { type: integer }
+                  count:
+                    type: integer
+                    description: Rows in THIS page, not the total.
+                  next_cursor:
+                    type: string
+                    description: Present only when more orders remain. Pass it back as `?cursor=` for the next page.
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
@@ -11197,7 +11712,7 @@ paths:
   /oauth/agent/register:
     servers:
       - url: https://api.customdomain.ai
-        description: Hosted control-plane (the origin, not /v1)
+        description: CustomDomain™ API (the origin, not /v1)
     post:
       operationId: registerAgentClient
       summary: Register an agent as an OAuth client
@@ -11239,7 +11754,7 @@ paths:
   /oauth/agent/authorize:
     servers:
       - url: https://api.customdomain.ai
-        description: Hosted control-plane (the origin, not /v1)
+        description: CustomDomain™ API (the origin, not /v1)
     get:
       operationId: authorizeAgent
       summary: Start an agent authorization (code with PKCE)
@@ -11285,7 +11800,7 @@ paths:
   /oauth/agent/token:
     servers:
       - url: https://api.customdomain.ai
-        description: Hosted control-plane (the origin, not /v1)
+        description: CustomDomain™ API (the origin, not /v1)
     post:
       operationId: exchangeAgentToken
       summary: Exchange an authorization code or a refresh token for an access token
@@ -11333,7 +11848,7 @@ paths:
   /oauth/agent/revoke:
     servers:
       - url: https://api.customdomain.ai
-        description: Hosted control-plane (the origin, not /v1)
+        description: CustomDomain™ API (the origin, not /v1)
     post:
       operationId: revokeAgentToken
       summary: Revoke an agent's access with its refresh token
@@ -11375,6 +11890,59 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OAuthError' }
+  /oauth/agent/device_authorization:
+    servers:
+      - url: https://api.customdomain.ai
+        description: CustomDomain™ API (the origin, not /v1)
+    post:
+      operationId: startAgentDeviceAuthorization
+      summary: Start a device sign in for an agent with no browser of its own
+      tags: [Agents]
+      description: >-
+        RFC 8628. For a client registered at `POST /oauth/agent/register` that
+        cannot open a browser (a command line tool). It answers a `device_code`
+        the client keeps and a short `user_code` the person types at
+        `verification_uri` (or opens `verification_uri_complete`) in the console,
+        where they approve the agent as for any other. The client then polls
+        `POST /oauth/agent/token` with
+        `grant_type=urn:ietf:params:oauth:grant-type:device_code` and the
+        `device_code`, no faster than `interval` seconds, until it gets tokens.
+        The codes live `expires_in` seconds. It answers `404` on a deployment
+        where device sign in is off. Errors use the RFC 6749 envelope.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/AgentDeviceAuthorizationRequest' }
+      responses:
+        '200':
+          description: The device code and the code the person types
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AgentDeviceAuthorization' }
+        '400':
+          description: >-
+            `invalid_request` (a malformed body), `invalid_scope` or `invalid_target`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthError' }
+        '401':
+          description: '`invalid_client`: no `client_id`, or one that was never registered.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthError' }
+        '404': { description: Device sign in is not turned on for this deployment }
+        '429':
+          description: '`slow_down`: too many sign in requests from this address; `Retry-After` says when to try again.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthError' }
+        '503':
+          description: '`temporarily_unavailable`: agent access is not enabled on this deployment.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OAuthError' }
   /agent/consent-request/{id}:
     get:
       operationId: getAgentConsentRequest
@@ -11412,6 +11980,34 @@ paths:
       responses:
         '204': { description: Denied }
         '503': { $ref: '#/components/responses/Error' }
+  /agent/device/{user_code}:
+    get:
+      operationId: getAgentDeviceRequest
+      summary: Look up the sign in a device code stands for, for the console
+      tags: [Agents]
+      description: >-
+        Called by the console's server when a person types the `user_code` a
+        device showed (any case, with or without the dash). It answers the id of
+        the pending authorization (`request`), which the consent screen then reads
+        at `GET /agent/consent-request/{id}`. It needs a workspace API key. An
+        unknown or expired code is `404`, and so is every code while device sign
+        in is off.
+      security:
+        - apiKey: []
+      parameters:
+        - { name: user_code, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The pending authorization
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request]
+                properties:
+                  request: { type: string, description: The consent request id. }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
   /agent/consent:
     post:
       operationId: approveAgent
@@ -11456,15 +12052,28 @@ paths:
       description: >-
         Every grant of the workspace with the current month's spend, for the
         console's manage screen. Needs a tenant API key held by an owner or admin
-        (`agent:manage`). Refresh tokens are never returned.
+        (`agent:manage`). Refresh tokens are never returned. The list is paged,
+        newest first, so the grants made last come first: follow `next_cursor` until it is absent to read every grant.
       security:
         - apiKey: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Grants per page. Defaults to 100; values above 1000 are clamped to 1000.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 100 }
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque cursor taken verbatim from a previous response's `next_cursor`. Omit for the first page. A cursor that is not one of ours is a `400`.
+          schema: { type: string }
       responses:
         '200':
-          description: The grants
+          description: One page of grants
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AgentGrantList' }
+        '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
@@ -11520,6 +12129,745 @@ paths:
                       this endpoint is unauthenticated.
                     items: { type: string }
                     examples: [[connect, secure, sell, power, monitor, mcp]]
+
+# BEGIN webhooks (generated by infra/scripts/gen_webhooks_spec.py from schemas/contracts/webhook-events.json; do not edit)
+webhooks:
+  "domain.record_missing":
+    post:
+      operationId: "receiveDomainRecordMissing"
+      summary: "A record that was applied for a domain is no longer in public DNS"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "domain.record_missing"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "domain.record_restored":
+    post:
+      operationId: "receiveDomainRecordRestored"
+      summary: "A record that was missing is in public DNS again"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "domain.record_restored"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "domain.purchased":
+    post:
+      operationId: "receiveDomainPurchased"
+      summary: "A domain purchase completed"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "domain.purchased"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "purchase.error":
+    post:
+      operationId: "receivePurchaseError"
+      summary: "A domain purchase failed"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "purchase.error"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "purchase.confirmation.expired":
+    post:
+      operationId: "receivePurchaseConfirmationExpired"
+      summary: "A pending purchase confirmation timed out"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "purchase.confirmation.expired"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  secure_status:
+    post:
+      operationId: "receiveSecureStatus"
+      summary: "A domain's certificate status changed (sent only where Secure is on)"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "secure_status"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  power_status:
+    post:
+      operationId: "receivePowerStatus"
+      summary: "A domain's reverse proxy status changed"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "power_status"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.created":
+    post:
+      operationId: "receiveConnectionCreated"
+      summary: "A domain connection was created"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.created"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.applied":
+    post:
+      operationId: "receiveConnectionApplied"
+      summary: "Records were written for a connection"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.applied"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.live":
+    post:
+      operationId: "receiveConnectionLive"
+      summary: "A connection's records were seen in public DNS and it went live"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.live"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.failed":
+    post:
+      operationId: "receiveConnectionFailed"
+      summary: "A connection did not go live in time"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.failed"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.records.updated":
+    post:
+      operationId: "receiveConnectionRecordsUpdated"
+      summary: "A managed connection's records were applied again"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.records.updated"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.reapply.failed":
+    post:
+      operationId: "receiveConnectionReapplyFailed"
+      summary: "Applying a managed connection's records again failed"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.reapply.failed"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.records_outdated":
+    post:
+      operationId: "receiveConnectionRecordsOutdated"
+      summary: "A domain needs new records after a routing change"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.records_outdated"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.attempt.started":
+    post:
+      operationId: "receiveConnectionAttemptStarted"
+      summary: "A way to connect started for a connection"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.attempt.started"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.attempt.way_ended":
+    post:
+      operationId: "receiveConnectionAttemptWayEnded"
+      summary: "A way to connect ended, with its outcome"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.attempt.way_ended"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.attempt.needs_attention":
+    post:
+      operationId: "receiveConnectionAttemptNeedsAttention"
+      summary: "A sign in is waiting for the customer to act"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.attempt.needs_attention"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "connection.disconnected":
+    post:
+      operationId: "receiveConnectionDisconnected"
+      summary: "A connection was deleted"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "connection.disconnected"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "certificate.issued":
+    post:
+      operationId: "receiveCertificateIssued"
+      summary: "A certificate was issued for a domain"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "certificate.issued"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "certificate.renewed":
+    post:
+      operationId: "receiveCertificateRenewed"
+      summary: "A certificate was renewed"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "certificate.renewed"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "certificate.failed":
+    post:
+      operationId: "receiveCertificateFailed"
+      summary: "Issuing or renewing a certificate failed"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "certificate.failed"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "certificate.expiring":
+    post:
+      operationId: "receiveCertificateExpiring"
+      summary: "A certificate expires soon, or has expired"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "certificate.expiring"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "credential.created":
+    post:
+      operationId: "receiveCredentialCreated"
+      summary: "A lasting key was made at a domain's DNS provider"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "credential.created"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "credential.expiring":
+    post:
+      operationId: "receiveCredentialExpiring"
+      summary: "A lasting key at a DNS provider is close to its end"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "credential.expiring"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "credential.failed":
+    post:
+      operationId: "receiveCredentialFailed"
+      summary: "A DNS provider refused a lasting key"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "credential.failed"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "credential.removed":
+    post:
+      operationId: "receiveCredentialRemoved"
+      summary: "A lasting key at a DNS provider was removed"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "credential.removed"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "nameservers.started":
+    post:
+      operationId: "receiveNameserversStarted"
+      summary: "A nameserver move started"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "nameservers.started"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "nameservers.dnssec_cleared":
+    post:
+      operationId: "receiveNameserversDnssecCleared"
+      summary: "The registry stopped publishing the DS record during a nameserver move"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "nameservers.dnssec_cleared"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "nameservers.changed":
+    post:
+      operationId: "receiveNameserversChanged"
+      summary: "The registrar took the new nameservers"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "nameservers.changed"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "nameservers.active":
+    post:
+      operationId: "receiveNameserversActive"
+      summary: "The registry lists every new nameserver"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "nameservers.active"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "nameservers.failed":
+    post:
+      operationId: "receiveNameserversFailed"
+      summary: "A nameserver move failed"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "nameservers.failed"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "nameservers.rolled_back":
+    post:
+      operationId: "receiveNameserversRolledBack"
+      summary: "A nameserver move was rolled back"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "nameservers.rolled_back"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "nameservers.drifted":
+    post:
+      operationId: "receiveNameserversDrifted"
+      summary: "An active nameserver move was changed away from"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "nameservers.drifted"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "usage.alert":
+    post:
+      operationId: "receiveUsageAlert"
+      summary: "The workspace has used 80 percent of the domains its plan includes"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "usage.alert"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+  "webhook.test":
+    post:
+      operationId: "receiveWebhookTest"
+      summary: "A test event sent from the console or the test route"
+      tags:
+        - "Webhooks"
+      description: "Sent to a registered endpoint as a signed POST. Verify `CustomDomain-Signature` over `<CustomDomain-Timestamp>.<raw body>` and drop repeats by `CustomDomain-Event-Id`. Any 2xx answer acknowledges it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              allOf:
+                - "$ref": "#/components/schemas/WebhookEvent"
+                - type: "object"
+                  properties:
+                    type:
+                      const: "webhook.test"
+      responses:
+        "200":
+          description: "Received. Any 2xx status acknowledges the event."
+# END webhooks
 
 components:
   securitySchemes:
@@ -11584,6 +12932,18 @@ components:
       in: path
       required: true
       schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Optional. 1 to 255 visible ASCII characters. Where the workspace has idempotency switched on, send the
+        same key to retry safely: a repeat with the same body answers the first result with
+        `Idempotency-Replayed: true`, the same key with another body is refused `422` `idempotency_key_reused`,
+        and a key still running is refused `409` `idempotency_in_progress` with `Retry-After`. Where it is not
+        switched on the header is ignored, so a retry is not made safe by it. A key is kept for 24 hours and is
+        per application.
+      schema: { type: string, minLength: 1, maxLength: 255 }
     BrowserSessionId:
       name: sid
       in: path
@@ -11849,8 +13209,7 @@ components:
               detail: { type: string }
         notes: { type: array, items: { type: string } }
         guide:
-          type: object
-          nullable: true
+          type: [object, 'null']
           required: [reason, app_id, token_route, env_var, docs_url, steps]
           properties:
             reason: { type: string }
@@ -11886,8 +13245,7 @@ components:
           description: Where the credentials went; their values are never returned.
         platform: { type: [string, 'null'] }
         validation:
-          type: object
-          nullable: true
+          type: [object, 'null']
           required: [status, reason, attempts, steps]
           properties:
             status: { type: string, enum: [passed, failed, not_available] }
@@ -11903,8 +13261,7 @@ components:
                   exit_code: { type: integer }
                   timed_out: { type: boolean }
         pull_request:
-          type: object
-          nullable: true
+          type: [object, 'null']
           required: [number, url, branch]
           properties:
             number: { type: integer }
@@ -11953,6 +13310,11 @@ components:
       required: [links]
       properties:
         links: { type: array, maxItems: 10, items: { type: string, maxLength: 512 } }
+    AllowedOrigins:
+      type: object
+      required: [origins]
+      properties:
+        origins: { type: array, maxItems: 20, items: { type: string, maxLength: 512 } }
     EmailSender:
       type: object
       required: [application_id, mode, smtp_host, smtp_port, smtp_username, password_set, tls, from_address, from_name, reply_to, verified_at, last_error, last_error_at]
@@ -12051,6 +13413,7 @@ components:
         - credential_outranks_caller
         - custom_routing
         - default_application
+        - deletion_pending
         - different_account
         - dns_host_not_configured
         - dns_write_failed
@@ -12081,12 +13444,15 @@ components:
         - keyless_revoked
         - keyless_unavailable
         - keyless_zone_not_found
+        - list_not_supported
         - managed_dns_backend_error
         - managed_dns_limit
         - managed_dns_unavailable
+        - method_not_allowed
         - nameserver_agent_unavailable
         - nameserver_api_unsupported
         - nameserver_migration_unavailable
+        - not_deleting
         - not_domain_purchase
         - not_enabled
         - not_found
@@ -12114,6 +13480,7 @@ components:
         - quote_used
         - rate_limited
         - reach_quota
+        - reauth_required
         - reauthorization_required
         - reconnect_needed
         - redirect_loop
@@ -12125,6 +13492,7 @@ components:
         - registrar_unconfirmed
         - registration_failed
         - removal_in_progress
+        - restore_window_closed
         - route53_access_denied
         - route53_external_id_mismatch
         - route53_external_id_not_required
@@ -12156,6 +13524,7 @@ components:
         - too_many_domains_to_check
         - too_many_records
         - unauthorized
+        - upstream_unavailable
         - use_once_credential
         - widget_paused
         - widget_update_required
@@ -12857,6 +14226,9 @@ components:
             offered_automatic: { type: integer }
             shown_manual: { type: integer }
             succeeded: { type: integer }
+            signed_in:
+              type: integer
+              description: Attempts that started a way where the person signs in at their provider (one click sign in, the provider's approval page or the secure sign in). Left out when it could not be read.
             succeeded_automatic: { type: integer }
             errored: { type: integer }
             conversion_rate: { type: number }
@@ -13006,7 +14378,7 @@ components:
                   blocked: { type: integer, description: 'Ended in bot_wall, captcha, region_blocked or vendor_error.' }
                   sign_in_rate: { type: number }
                   blocked_rate: { type: number }
-        truncated: { type: boolean }
+        truncated: { type: boolean, description: 'True when the window held more distinct groups than one read returns (200000), so the figures describe a slice of it.' }
     AudienceRow:
       type: object
       properties:
@@ -13101,8 +14473,8 @@ components:
         at: { type: string, format: date-time, description: When the attempt began. }
         domain: { type: string }
         end_user_ref: { type: string, description: Your own id for the user who tried; absent when none was given. }
-        provider: { type: string, description: The DNS provider of the domain, when known. }
-        way: { type: string, description: How the user connected, or the last way tried. }
+        provider: { type: string, description: "The DNS provider of the domain, when known." }
+        way: { type: string, description: "How the user connected, or the last way tried." }
         result: { type: string, enum: [connected, needs_attention, failed] }
         time_to_live_ms: { type: integer, format: int64, description: Milliseconds from the start until the domain went live; present when it did. }
         cause: { $ref: '#/components/schemas/AttemptCause' }
@@ -13124,7 +14496,7 @@ components:
         step: { type: string }
         way: { type: string }
         outcome: { type: string }
-        code: { type: string, description: What went wrong, when the step failed. }
+        code: { type: string, description: "What went wrong, when the step failed." }
     AttemptWebhook:
       type: object
       required: [at, event, delivered, attempts]
@@ -13218,6 +14590,15 @@ components:
         prefix: { type: string, description: 'The stored, non-secret prefix, for example cd_live_ab12cd34.' }
         created: { type: boolean, description: 'true when this call minted the key; api_key is present only then.' }
         api_key: { type: string, description: 'The full secret, cd_live_… or cd_test_…; shown once.' }
+    WorkspaceDeletion:
+      type: object
+      description: Whether the workspace is waiting to be deleted, and until when it can be restored.
+      required: [pending, requested_at, restore_until, hold_days]
+      properties:
+        pending: { type: boolean }
+        requested_at: { type: [string, 'null'], format: date-time }
+        restore_until: { type: [string, 'null'], format: date-time }
+        hold_days: { type: integer, description: Length of the hold in days. }
     Member:
       type: object
       required: [id, tenant_id, email, role, status, created_at]
@@ -13261,6 +14642,22 @@ components:
         inviter_email: { type: string }
         invited_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time, description: When the link stops (or stopped) working. Absent when it never expires. }
+    DnsRecordInput:
+      type: object
+      required: [type, host, value]
+      description: >-
+        One record of a set the integrator supplies (`PUT /v1/connections/{id}/records`). Only what the
+        integrator authors is here; what we record about a record once it is written (`applied`, `change`,
+        `prior`, `prior_source`, `propagation`) is in `DnsRecord`, on the way out.
+      properties:
+        type:
+          type: string
+          examples: [CNAME, APEXCNAME, A, AAAA, TXT, MX]
+          description: DNS record type, as in `DnsRecord.type`.
+        host: { type: string, description: 'The record name, relative to the connection (`@`, `_dmarc`, `sel._domainkey`).' }
+        value: { type: string }
+        ttl: { type: integer, default: 3600 }
+        priority: { type: [integer, 'null'], description: MX only }
     DnsRecord:
       type: object
       required: [type, host, value]
@@ -13305,6 +14702,20 @@ components:
             Where `prior` was read: `provider` (through the provider's API right
             before the write) or `public_dns` (observed in public DNS before the
             change). Omitted when unknown.
+        propagation:
+          type: object
+          required: [propagated, observed_at]
+          description: >-
+            What public DNS showed for this record when the connection was read:
+            `propagated` is true when it resolves, `observed_at` is when it was
+            looked at. Only on `GET /v1/connections/{id}` for the platform's own
+            servers (an API key or an app token), and only for the record types
+            the poller verifies (CNAME, A, AAAA, APEXCNAME, TXT). Omitted when
+            the lookup was not made or did not finish. A record can be `applied`
+            (written at the provider) and not yet `propagated`.
+          properties:
+            propagated: { type: boolean }
+            observed_at: { type: string, format: date-time }
     PriorValue:
       type: object
       required: [type, value]
@@ -14046,6 +15457,10 @@ components:
             longer serves from this moment. Omitted otherwise.
         dns_hosting:
           $ref: '#/components/schemas/ConnectionDnsHosting'
+        certificate_status:
+          type: string
+          enum: [pending, issued, renewing, failed, revoked]
+          description: The state of the domain's certificate. On the list only; omitted when there is none yet.
     ConnectionDnsHostingFilter:
       type: string
       enum: [hosted, moving, any]
@@ -15165,7 +16580,7 @@ components:
       description: 'The drift report of `POST /monitor:check`.'
       required: [domain, drift, records]
       properties:
-        domain: { type: string, description: The domain that was checked, in its stored form. }
+        domain: { type: string, description: "The domain that was checked, in its stored form." }
         drift: { type: boolean, description: '`true` when any record in `records` has a drift verdict (`record_missing` or `record_changed`).' }
         records:
           type: array
@@ -15514,6 +16929,17 @@ components:
               type: { type: string }
               existing: { type: string }
               desired: { type: string }
+        kept_records:
+          type: array
+          description: >-
+            Existing DNS records the connection leaves as they are. Absent when
+            none could be read or none stay.
+          items:
+            type: object
+            properties:
+              type: { type: string }
+              host: { type: string }
+              value: { type: string }
         conflict_tolerance:
           type: integer
           description: Provider's automated-write conflict threshold (0/absent = no modeled limit).
@@ -15554,7 +16980,7 @@ components:
       required: [name]
       description: A key the agent made at the provider and CustomDomain™ does not keep, still live in the person's account.
       properties:
-        name: { type: string, description: The name the key was made with, to find it at the provider. }
+        name: { type: string, description: "The name the key was made with, to find it at the provider." }
         page: { type: string, description: The provider's page that lists and deletes keys; absent when none is known. }
     AccountSignInSession:
       type: object
@@ -15724,7 +17150,12 @@ components:
             signed with it: each POST carries CustomDomain-Timestamp (unix seconds) and
             CustomDomain-Signature (sha256=hex of HMAC-SHA256 over "<timestamp>.<rawBody>").
             Reject deliveries whose timestamp is outside a ~5-minute window.
-            X-JE-Timestamp and X-JE-Signature carry the same values for now.
+            While a rotated secret's overlap is open the signature header holds more than one
+            sha256= value, joined by a comma: split on the comma and accept the delivery when any
+            value matches a secret you hold, using a constant time compare.
+            X-JE-Timestamp, X-JE-Signature, X-JE-Event-Id, JustEasy-Signature-V3 and JustEasy-Timestamp carry the same values
+            and are deprecated: an endpoint created on or after 2027-12-31 is sent the CustomDomain-* names only, and an
+            endpoint created before that date keeps receiving all of them until its owner is told otherwise. Verify with the CustomDomain-* names.
         previous_secret_expires_at:
           type: [string, 'null']
           format: date-time
@@ -15773,6 +17204,46 @@ components:
         error: { type: string }
         next_attempt_at: { type: string, format: date-time, description: When the next try is due; present only on a failed try that will be retried. }
         created_at: { type: string, format: date-time }
+    WebhookEvent:
+      type: object
+      required: [id, domain, type]
+      description: >-
+        The JSON body of a webhook delivery. Every event carries `id`, `domain` and `type`; the other fields appear
+        only on the events they belong to. The `webhooks` section of this document lists each event type.
+      properties:
+        id: { type: string, description: 'The event id. Repeats of one event carry the same id: drop them.' }
+        type: { type: string, description: 'The event type, one of the names in the `webhooks` section.' }
+        domain: { type: string }
+        subdomain: { type: string }
+        user_id: { type: string }
+        provider: { type: string }
+        connection_id: { type: string }
+        setup_type: { type: string }
+        propagation_status: { type: string }
+        error_code: { type: string }
+        error_message: { type: string }
+        secure_status: { type: string }
+        power_status: { type: string }
+        redirection_status: { type: string }
+        monitor_status: { type: string }
+        cname_target: { type: string }
+        connect_link: { type: string }
+        order_id: { type: string }
+        free_domain: { type: boolean }
+        purchased_domains: { type: array, items: { type: string } }
+        sandbox: { type: boolean, description: 'True for an event from a Sandbox application; skip it.' }
+        test: { type: boolean, description: 'True for an event from a test run made in the console; skip it.' }
+        created_at: { type: string, format: date-time }
+        nameservers: { $ref: '#/components/schemas/NameserverEventData' }
+        attempt: { type: object, additionalProperties: true }
+        certificate: { type: object, additionalProperties: true }
+        credential: { type: object, additionalProperties: true }
+        drift: { type: object, additionalProperties: true }
+        removal: { type: object, additionalProperties: true }
+        records: { type: object, additionalProperties: true }
+        usage: { type: object, additionalProperties: true }
+        data: { type: object, additionalProperties: true }
+        updated_objects: { type: array, items: { type: object, additionalProperties: true } }
     CertStatus:
       type: string
       enum: [pending, issued, renewing, failed, revoked]
@@ -15824,7 +17295,7 @@ components:
     PowerConfigInput:
       type: object
       properties:
-        application_url: { type: string, format: uri, description: 'origin the edge proxies to; required to enable, optional to re-power (kept if omitted).' }
+        application_url: { type: string, format: uri, description: 'origin the edge proxies to, must use https; required to enable, optional to re-power (kept if omitted).' }
         www_redirect: { type: boolean }
         redirect_to: { type: string, description: set to a URL to 301 the host there; "" clears it. }
         root_path_access:
@@ -16521,12 +17992,13 @@ components:
       type: object
       required: [grant_type, client_id]
       properties:
-        grant_type: { type: string, enum: [authorization_code, refresh_token] }
+        grant_type: { type: string, enum: [authorization_code, refresh_token, 'urn:ietf:params:oauth:grant-type:device_code'] }
         client_id: { type: string }
         code: { type: string, description: "With `authorization_code`: the single use code from the redirect. It lives 5 minutes. Presenting a code that already issued tokens is `invalid_grant` and revokes the grant they came from (RFC 6749 §4.1.2)." }
         code_verifier: { type: string, description: "With `authorization_code`: the PKCE verifier for the `code_challenge` sent to authorize." }
         redirect_uri: { type: string, format: uri, description: "With `authorization_code`: exactly the `redirect_uri` sent to authorize." }
         refresh_token: { type: string, description: "With `refresh_token`: the latest refresh token. It is good for one exchange." }
+        device_code: { type: string, description: "With the device code grant: the `device_code` from `POST /oauth/agent/device_authorization`. Poll no faster than its `interval`; `authorization_pending` and `slow_down` mean wait, `expired_token` means start again." }
         resource:
           description: >-
             RFC 8707. The resource the token is for. With `authorization_code`
@@ -16537,6 +18009,23 @@ components:
           oneOf:
             - { type: string, format: uri }
             - { type: array, items: { type: string, format: uri } }
+    AgentDeviceAuthorizationRequest:
+      type: object
+      required: [client_id]
+      properties:
+        client_id: { type: string, description: A client registered at `POST /oauth/agent/register` with a redirect URI. }
+        scope: { type: string, description: "The scopes asked for, separated by spaces." }
+        resource: { type: string, format: uri, description: "RFC 8707. The resource the token is for. In a form body repeat the field." }
+    AgentDeviceAuthorization:
+      type: object
+      required: [device_code, user_code, verification_uri, verification_uri_complete, expires_in, interval]
+      properties:
+        device_code: { type: string, description: Kept by the client and sent when it polls the token endpoint. Never shown to the person. }
+        user_code: { type: string, description: "What the person types, like `BCDF-GHJK`." }
+        verification_uri: { type: string, format: uri }
+        verification_uri_complete: { type: string, format: uri, description: The page with the user code filled in. }
+        expires_in: { type: integer, description: Seconds the codes live. }
+        interval: { type: integer, description: The fewest seconds between polls. }
     AgentTokenResponse:
       type: object
       required: [access_token, token_type, expires_in]
@@ -16652,3 +18141,6 @@ components:
         grants:
           type: array
           items: { $ref: '#/components/schemas/AgentGrant' }
+        next_cursor:
+          type: string
+          description: Present only when more grants remain. Pass it back as `?cursor=` for the next page.
