@@ -109,13 +109,13 @@ Each is a deliberate decision for a human, and none blocks a docs change.
    keep answering. `scripts/docs-sync-pr.sh --check` in the product repo compares
    the spec copies.
 
-   **Known differences from the product spec (2026-12-08): two docs corrections.**
+   **Known differences from the product spec (2026-12-08): wording corrections.**
    `site/openapi-v1.yaml` is the product's spec at release 9
-   (`origin/revamp/r9-precheck`, `f9379c7`), except for two descriptions that
-   the product spec still words with deployment variable names:
-   the `enforcement` field of the billing status (`BILLING_REQUIRE_SUBSCRIPTION`)
-   and the plan `hard_cap` description (`BILLING_ENFORCE_QUOTA`). Here they are
-   worded without the names (DOCS-5). Carry them into the product spec, and its
-   generated JSON and types, the next time that spec is touched; until then
-   the `--check` difference is those three lines. Read `git diff` of the file for
+   (`origin/revamp/r9-precheck`, `f9379c7`), except for a few descriptions that
+   the product spec worded with deployment internals and that are worded here as
+   plain behaviour: the billing status `enforcement` field, the plan `hard_cap`
+   description, the provider key tasks list, the connect analytics `truncated`
+   note and the `origin` rule of the widget token. The product spec carries the
+   same wording from its next release (`revamp/w-spec-public-wording`); until then
+   the `--check` difference is those lines. Read `git diff` of the file for
    a docs correction the product spec lacks before you commit the next vendored copy.
