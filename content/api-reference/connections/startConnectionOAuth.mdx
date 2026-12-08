@@ -24,18 +24,21 @@ _openapi:
           team that owns the domain), `porkbun_handoff` (Porkbun's PKCE API key
           handoff: the user approves a key named after the domain; no client
           registration is needed), `porkbun_dnsconnect` (Porkbun's DNS Connect,
-          run in place of the handoff for a connect where it is offered: the user approves the domain's records at
-          Porkbun and Porkbun adds them, with no API access switch needed;
-          nothing comes back, so `managed` is always false), `ovh_consent` (an OVHcloud consumer key
-          limited to the domain's DNS zone, validated on OVHcloud's page for the
-          chosen `region`) or `mcp_oauth` (OAuth through the provider's hosted
-          MCP server, for Hostinger, Unstoppable Domains, XServer, Namecheap,
-          Spaceship and Dynadot: the endpoints are discovered from the server's
-          metadata, the client is one the control plane registered for itself,
-          and the records are written through the server's DNS tools; offered
-          only for the providers where it is offered). The credential is used
-          for that write and dropped, unless sign-ins at this provider are kept,
-          in which case `managed` is true and it is stored encrypted for `:reapply`.
+          run in place of the handoff for a connect where it is offered: the
+          domain's records are signed into the request, the user approves them
+          at Porkbun, and Porkbun adds them itself, with no API access switch
+          needed; nothing comes back, so `managed` is always false, and signing
+          in to remove the domain still runs the handoff), `ovh_consent` (an
+          OVHcloud consumer key limited to the domain's DNS zone, validated on
+          OVHcloud's page for the chosen `region`) or `mcp_oauth` (OAuth through
+          the provider's hosted MCP server, for Hostinger, Unstoppable Domains,
+          XServer, Namecheap, Spaceship and Dynadot: the endpoints are
+          discovered from the server's metadata, the client is one the control
+          plane registered for itself, and the records are written through the
+          server's DNS tools; offered only for the providers where it is
+          offered). The credential is used for that write and dropped, unless
+          sign-ins at this provider are kept, in which case `managed` is true
+          and it is stored encrypted for `:reapply`.
 
 
           A widget JWT starts the sign-in for its own application's connections

@@ -27,12 +27,13 @@ _openapi:
           the zone (at most 3 reads a call, each answer kept 10 minutes), and
           using it adds the zone to its scope. One entry per provider account.
 
+
           An end user's widget token (scope `connect`) gets that end user's own
           keys, and only theirs, when all of these hold: the token is bound to
           the connection's domain and was minted with the end user's
           `end_user_ref` (not one of the install samples' `user_42` and
           `customer_123`); the application allows it (`end_user_saved_access` on
-          the application, never in the Sandbox); the e-mail that tells the end
+          the application, never a Sandbox one); the e-mail that tells the end
           user their key was reused can be sent (the `end_user_contact` flag is
           on, an address was given for the token at mint or is held on the
           domain's connection when that connection names this end user, and the
@@ -50,9 +51,11 @@ _openapi:
           `browser:start` refuses it. An end user's entry carries `from_domain`,
           the newest domain of theirs the key already serves, the neutral label
           `<Provider> key` and no `key_name` or `application_id`. It only offers
-          the key: `POST /connections/{id}:use-saved-access` and the `409`
-          `saved_access_available` of the sign in routes do not apply to an end
-          user's token yet.
+          the key: the end user uses it with `POST
+          /connections/{id}:use-saved-access` (after one tap of consent for the
+          domain), and the sign in routes answer `409` `saved_access_available`
+          to a token that is offered a key.
+
 
           A delegated agent token reads it with `domains:read` (the MCP's
           `find-saved-access`), for a connection of the application its grant is

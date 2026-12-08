@@ -38,6 +38,16 @@ _openapi:
           copy it instead.
 
 
+          **Retrying safely.** Send an `Idempotency-Key` where the workspace has
+          idempotency switched on, and a repeat of the same request answers the
+          first `201` again with `Idempotency-Replayed: true`: the same `link`,
+          no second link, no second email and no send budget spent. The replay
+          carries the first answer's `emailed_to` or `email_error` as it was, so
+          a first send that failed is not retried by the key; make a new request
+          with a new key for that. A request refused before the link is made (a
+          malformed address, the send limit) gives the key back.
+
+
           **From a server.** An API key mints a link for `application_id` (an
           application in the key's tenant, 404 otherwise) or for the key's own
           application, and the teammate's flow then connects the domain into

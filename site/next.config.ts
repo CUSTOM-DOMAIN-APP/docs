@@ -13,6 +13,41 @@ import { createMDX } from "fumadocs-mdx/next";
 // unrelated monorepo the way a bare `next dev` walk-up-and-guess would.
 const repoRoot = path.join(__dirname, "..");
 
+// Reference pages that moved to a new group when the API tags were renamed: the old address keeps answering.
+const API_REFERENCE_MOVES: Array<[string, string, string]> = [
+  ["analytics", "attempts", "exportAttempts"],
+  ["enterprise", "audit-history", "exportAudit"],
+  ["enterprise", "audit-history", "getAudit"],
+  ["enterprise", "audit-history", "getLimits"],
+  ["enterprise", "audit-history", "getRbac"],
+  ["enterprise", "audit-history", "recordAuditEvent"],
+  ["monitor", "monitoring", "checkRecords"],
+  ["monitor", "monitoring", "getConnectionMonitor"],
+  ["monitor", "monitoring", "listMonitoredDomains"],
+  ["power", "routing", "disableConnectionPower"],
+  ["power", "routing", "enableConnectionPower"],
+  ["power", "routing", "getApplicationDefaultOrigin"],
+  ["power", "routing", "getConnectionPower"],
+  ["power", "routing", "getConnectionPowerEligibility"],
+  ["power", "routing", "listPoweredConnections"],
+  ["power", "routing", "repowerConnection"],
+  ["power", "routing", "setApplicationDefaultOrigin"],
+  ["secure", "serving-and-https", "deprovisionConnectionCertificate"],
+  ["secure", "serving-and-https", "getConnectionCertificate"],
+  ["secure", "serving-and-https", "getConnectionCertificateEligibility"],
+  ["secure", "serving-and-https", "importConnectionCertificate"],
+  ["secure", "serving-and-https", "listCertificates"],
+  ["secure", "serving-and-https", "provisionConnectionCertificate"],
+  ["secure", "serving-and-https", "renewConnectionCertificate"],
+  ["tenancy", "workspace", "createTenant"],
+  ["tenancy", "workspace", "ensureDefaultApiKey"],
+  ["tenancy", "workspace", "getStats"],
+  ["tenancy", "workspace", "getTenant"],
+  ["tenancy", "workspace", "provisionTenant"],
+  ["tenancy", "workspace", "rotateDefaultApiKey"],
+  ["tenancy", "workspace", "updateTenant"],
+];
+
 const nextConfig: NextConfig = {
   // Self-contained server bundle for the Docker image (see Dockerfile).
   output: "standalone",
@@ -88,6 +123,10 @@ const nextConfig: NextConfig = {
       { source: "/docs/getting-started/mcp.md", destination: "/docs/mcp/get-started.md", permanent: true },
       { source: "/docs/getting-started/overview", destination: "/docs/quickstart", permanent: true },
       { source: "/docs/getting-started/overview.md", destination: "/docs/quickstart.md", permanent: true },
+      ...API_REFERENCE_MOVES.flatMap(([from, to, op]) => [
+        { source: `/docs/api-reference/${from}/${op}`, destination: `/docs/api-reference/${to}/${op}`, permanent: true },
+        { source: `/docs/api-reference/${from}/${op}.md`, destination: `/docs/api-reference/${to}/${op}.md`, permanent: true },
+      ]),
       // The Entri evaluation guide moved to the marketing blog, where dated,
       // promotable content belongs — docs and blog both ranking for "entri
       // alternative" split our own traffic between two of our hosts. A 301
