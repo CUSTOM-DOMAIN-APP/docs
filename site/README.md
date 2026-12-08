@@ -23,7 +23,10 @@ deployment and the follow-ups still open.
 - `src/app/docs/`: the `/docs` route group. `[[...slug]]/page.tsx` renders
   any content page (including generated OpenAPI reference pages), `layout.tsx`
   wraps it in Fumadocs' `DocsLayout` (sidebar nav + search), `llms.txt/route.ts`
-  serves an [llms.txt](https://llmstxt.org/) index of the whole tree.
+  serves an [llms.txt](https://llmstxt.org/) index of the whole tree. `llms-full.txt/route.ts`
+  (at `/llms-full.txt` and `/docs/llms-full.txt`) serves the full text of every page in one file,
+  and `indexnow-key.txt/route.ts` serves the IndexNow key file that the docs deploy step reads
+  (`src/lib/indexnow.ts`).
 - `src/app/api/search/route.ts`: the search index endpoint (Fumadocs' built-in
   static Orama search: no external search service/account).
 - `src/lib/source.ts`: wires the content collection + the OpenAPI loader
