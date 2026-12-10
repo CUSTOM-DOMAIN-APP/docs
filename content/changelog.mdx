@@ -17,6 +17,11 @@ application to a dated API version.
 
 ## Notable milestones
 
+- **December 10, 2026: review the changes after the sign-in.** `POST /v1/connections/{id}/oauth:start` takes an
+  optional `hold_write`. When the answer carries `hold_write: true`, the sign-in writes nothing and its message
+  carries `held: true`; the new `POST /v1/connections/{id}:review` with `decision` set to `accept` or `decline` then
+  writes the records or writes nothing. A held sign-in waits up to 15 minutes. A client that does not send
+  `hold_write` sees no change. See [Accept or decline a held sign-in](/docs/api-reference/connections/reviewConnection).
 - **November 27, 2026: clearer answers for a repeated purchase request.** `POST /v1/registrar/purchase` now returns
   the first result, with `Idempotency-Replayed: true`, when the same `Idempotency-Key` and body are sent again. The
   same key with a different body answers `422 idempotency_key_reused`, and a key whose first request is still
