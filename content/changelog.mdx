@@ -17,6 +17,11 @@ application to a dated API version.
 
 ## Notable milestones
 
+- **December 11, 2026: review the changes after the sign-in.** `POST /v1/connections/{id}/oauth:start` takes an
+  optional `hold_write`. When the answer carries `hold_write: true`, the sign-in writes nothing and its message
+  carries `held: true`; the new `POST /v1/connections/{id}:review` with `decision` set to `accept` or `decline` then
+  writes the records or writes nothing. A held sign-in waits up to 15 minutes. A client that does not send
+  `hold_write` sees no change. See [Accept or decline a held sign-in](/docs/api-reference/connections/reviewConnection).
 - **December 7, 2026: `2026-11-28` is the current API date (changed, deprecated).** An application you create from now on
   is pinned to `2026-11-28`, and `GET /v1/api-versions` names it as `current`. Under it the error codes
   `InvalidNameservers` and `ProviderAuthenticationError` are sent as `invalid_nameservers` and

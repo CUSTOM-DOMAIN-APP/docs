@@ -629,9 +629,8 @@ paths:
         acts with that member's role. The workspace default key (`is_default`)
         cannot create keys (`403`): a key it minted would not carry its admin
         limit. A key made for an application is bound to it (`scope`
-        `application`, the default); with the `app_scoped_keys` setting on it
-        acts on that application only and a request naming another one is
-        refused with `403` `key_application_mismatch`. `scope` `workspace`
+        `application`, the default); it acts on that application only and a
+        request naming another one is refused with `403` `key_application_mismatch`. `scope` `workspace`
         makes a key with no binding, for the workspace routes (admin and
         above, never for a Sandbox application or an agent token).
 
@@ -1471,6 +1470,127 @@ paths:
                       provider: { type: string }
                       provider_name: { type: string }
                       reason: { type: string, enum: [former_google_domains] }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /public/dns-propagation:
+    get:
+      operationId: publicDnsPropagation
+      summary: Check how far a DNS record has spread across public resolvers (public)
+      tags: [Domains]
+      description: >-
+        Unauthenticated helper behind the free DNS propagation checker tool.
+        Asks a fixed set of public resolvers for one record and returns each
+        resolver's answer, so a change that has reached some caches and not
+        others shows. Nothing is stored about the name asked, and the endpoint
+        is rate-limited per address (`429` `rate_limited` with `Retry-After`);
+        do not build product flows on it.
+      security: []
+      parameters:
+        - name: domain
+          in: query
+          required: true
+          schema: { type: string }
+          description: Hostname to look up, e.g. example.com
+        - name: type
+          in: query
+          required: false
+          schema: { type: string, enum: [A, AAAA, CNAME, MX, NS, TXT], default: A }
+          description: Record type to ask for
+      responses:
+        '200':
+          description: One answer per resolver
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [domain, type, answers, consistent]
+                properties:
+                  domain: { type: string, description: canonicalized hostname }
+                  type: { type: string, enum: [A, AAAA, CNAME, MX, NS, TXT] }
+                  consistent:
+                    type: boolean
+                    description: true when every resolver that answered gave the same set of values
+                  answers:
+                    type: array
+                    items:
+                      type: object
+                      required: [resolver, status, values]
+                      properties:
+                        resolver: { type: string, description: public resolver name }
+                        status:
+                          type: string
+                          enum: [answered, no_record, no_answer]
+                          description: >-
+                            `answered` has values; `no_record` is the resolver saying
+                            the name has none; `no_answer` is a resolver that did not reply in time
+                        values: { type: array, items: { type: string } }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /public/ssl-readiness:
+    get:
+      operationId: publicSslReadiness
+      summary: Check whether a name's CAA records and DNS let a certificate be issued (public)
+      tags: [Domains]
+      description: >-
+        Unauthenticated helper behind the free CAA and SSL readiness checker tool.
+        Reads the CAA records that govern a name (the closest set up the tree, as a
+        certificate authority does) and whether the name resolves, and says whether
+        Let's Encrypt, the authority behind automatic SSL, may issue for it. It only
+        asks DNS; it never connects to the name. Nothing is stored about the name
+        asked, and the endpoint is rate-limited per address (`429` `rate_limited`
+        with `Retry-After`); do not build product flows on it.
+      security: []
+      parameters:
+        - name: domain
+          in: query
+          required: true
+          schema: { type: string }
+          description: Hostname to look up, e.g. example.com
+      responses:
+        '200':
+          description: The CAA and resolution answer, with one verdict
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [domain, resolves, caa, verdict, issuer]
+                properties:
+                  domain: { type: string, description: canonicalized hostname }
+                  resolves:
+                    type: string
+                    enum: [yes, no, unknown]
+                    description: whether the name has an address; `unknown` when the lookup itself failed
+                  issuer: { type: string, description: the authority the answer is about }
+                  verdict:
+                    type: string
+                    enum: [ready, caa_blocks, not_resolving, unknown]
+                    description: >-
+                      `caa_blocks` when CAA keeps the issuer out; `not_resolving` when the
+                      name has no address; `unknown` when a lookup did not answer
+                  caa:
+                    type: object
+                    required: [status, owner, issue_allowed, wildcard_allowed, records]
+                    properties:
+                      status:
+                        type: string
+                        enum: [none, allows, blocks, unknown]
+                        description: >-
+                          `none` is no CAA records (any authority may issue); `allows` and
+                          `blocks` are about the issuer; `unknown` is no resolver answering
+                      owner: { type: string, description: the name the governing set sits on; empty when none }
+                      issue_allowed: { type: [boolean, 'null'], description: whether the issuer may issue a plain certificate; null when unknown }
+                      wildcard_allowed: { type: [boolean, 'null'], description: whether the issuer may issue a wildcard certificate; null when unknown }
+                      records:
+                        type: array
+                        items:
+                          type: object
+                          required: [flag, tag, value]
+                          properties:
+                            flag: { type: integer }
+                            tag: { type: string }
+                            value: { type: string }
         '400': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
 
@@ -3668,6 +3788,31 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /connections/{id}/nameservers:snapshot:
+    get:
+      operationId: getNameserverSnapshot
+      summary: The old DNS records a nameserver move copied
+      tags: [Nameservers]
+      description: >-
+        The records the domain's old DNS held, as the connection's latest
+        nameserver move copied them, to keep or to add again by hand after a
+        move back. Kept for 90 days after the move ends; `404` when there is no
+        move or no copy. An API key, or a delegated agent token with
+        `domains:read`; a widget token may not read it (`403`).
+      security:
+        - apiKey: []
+        - agentToken: ['domains:read']
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      responses:
+        '200':
+          description: The copy of the old DNS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NameserverSnapshot' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /connections/{id}/grant:
     delete:
       operationId: disableManagedConnection
@@ -4187,12 +4332,14 @@ paths:
         `managed` is always false, and signing in to remove the domain still
         runs the handoff), `ovh_consent` (an OVHcloud consumer key
         limited to the domain's DNS zone, validated on OVHcloud's page for the
-        chosen `region`) or `mcp_oauth` (OAuth through the provider's hosted
+        chosen `region`), `mcp_oauth` (OAuth through the provider's hosted
         MCP server, for Hostinger, Unstoppable Domains, XServer, Namecheap,
         Spaceship and Dynadot: the endpoints are discovered from the server's metadata,
         the client is one the control plane registered for itself, and the
         records are written through the server's DNS tools; offered only for
-        the providers where it is offered). The credential is used for that write and dropped,
+        the providers where it is offered) or `oauth_dcr` (OAuth at the
+        provider's own sign-in page, the same authorize and return popup as
+        `oauth2`). The credential is used for that write and dropped,
         unless sign-ins at this provider are kept, in which case
         `managed` is true and it is stored encrypted for `:reapply`.
 
@@ -4268,6 +4415,18 @@ paths:
                     sign-in (`rails.oauth.managed` on the domain check).
                     `one_time` uses it for this write and drops it. Omitted,
                     the deployment's default applies (kept where it can be).
+                hold_write:
+                  type: boolean
+                  description: >-
+                    Sign in and stop before any record is written, so a person
+                    can review the changes first (the widget's Review comes
+                    after the sign in). The sign-in waits up to 15 minutes for
+                    Review; its message carries `held: true`, and
+                    `POST /connections/{id}:review` then writes (`accept`) or
+                    writes nothing (`decline`). Omitted, the callback writes as
+                    it always did. Not offered with `app_return` or
+                    `purpose: remove`, or where holding is not available (the
+                    answer then has no `hold_write` and the callback writes).
                 new_sign_in:
                   type: boolean
                   description: >-
@@ -4293,7 +4452,7 @@ paths:
                   provider: { type: string }
                   flow:
                     type: string
-                    enum: [oauth2, vercel_integration, porkbun_handoff, porkbun_dnsconnect, ovh_consent, mcp_oauth]
+                    enum: [oauth2, vercel_integration, porkbun_handoff, porkbun_dnsconnect, ovh_consent, mcp_oauth, oauth_dcr]
                   managed:
                     type: boolean
                     description: The connect will keep its credential (managed mode).
@@ -4301,6 +4460,9 @@ paths:
                     type: string
                     enum: [continuous, one_time]
                     description: What will happen to the credential after the sign-in.
+                  hold_write:
+                    type: boolean
+                    description: Present and true when the sign-in will hold its write for `POST /connections/{id}:review`.
                   purpose:
                     type: string
                     enum: [remove]
@@ -4378,6 +4540,53 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /connections/{id}:review:
+    post:
+      operationId: reviewConnection
+      summary: Accept or decline the changes a held sign-in is waiting on
+      tags: [Connections]
+      description: >-
+        Answers the Review of a sign-in started with `hold_write`. `accept`
+        writes the records and moves the connection on, as the callback does
+        for a sign-in that is not held. `decline` writes nothing and withdraws
+        the sign-in. `409` when nothing is waiting (no held sign-in, already
+        answered, or the 15 minutes ran out).
+        An API client that never sends `hold_write` never needs this call.
+      security:
+        - widgetJWT: []
+        - apiKey: []
+      parameters: [ { $ref: '#/components/parameters/Id' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [accept, decline] }
+      responses:
+        '200':
+          description: The outcome, in the shape of the sign-in window's message
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, decision, connection_id]
+                properties:
+                  ok: { type: boolean }
+                  decision: { type: string, enum: [accept, decline] }
+                  connection_id: { type: string }
+                  domain: { type: string }
+                  provider: { type: string }
+                  managed: { type: boolean, description: Present on accept. Whether the access stays for later changes. }
+                  code: { type: string, description: Present when `ok` is false. }
+                  message: { type: string, description: Present when `ok` is false. }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/ForbiddenSuspendedOrWrongEndUser' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
   /connections/{id}/browser:start:
     post:
       operationId: startConnectionBrowser
@@ -6384,7 +6593,7 @@ paths:
       operationId: getAppReturnLinks
       summary: The links a native app is returned to
       description: >-
-        Not available unless it is switched on for the workspace. Requires `app:read`.
+        Requires `app:read`.
       tags: [Applications]
       security:
         - apiKey: []
@@ -12963,6 +13172,10 @@ components:
   responses:
     Error:
       description: 'Error envelope: {code, title, details, request_id}.'
+      headers:
+        Retry-After:
+          description: 'On a `503` `upstream_unavailable` (a store or provider failed on this call): seconds to wait before sending it again.'
+          schema: { type: integer }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -16503,7 +16716,7 @@ components:
             treat it as unavailability.
         flow:
           type: string
-          enum: [oauth2, vercel_integration, porkbun_handoff, porkbun_dnsconnect, ovh_consent, mcp_oauth]
+          enum: [oauth2, vercel_integration, porkbun_handoff, porkbun_dnsconnect, ovh_consent, mcp_oauth, oauth_dcr]
           description: >-
             Available `oauth` rail only: the sign-in it runs, so a client can
             label its button (see `POST /connections/{id}/oauth:start`).
@@ -17469,6 +17682,15 @@ components:
         registrar:
           description: Who the domain is registered with; null when unknown or not looked up (an earlier `reason` held).
           oneOf: [ { $ref: '#/components/schemas/NameserverRegistrar' }, { type: 'null' } ]
+        update_lock:
+          type: string
+          enum: [client, server]
+          description: >-
+            The domain is locked against changes at the registry, so its
+            nameservers can't change until the lock is lifted: `client` the
+            owner turns off at the registrar (often called domain protection),
+            `server` only the registrar's support can lift. Absent when not
+            locked or not known.
         paths:
           type: object
           required: [api, agent, manual]
@@ -17558,10 +17780,37 @@ components:
             token, and it must name a text the widget shows (`nsm-consent`,
             versions 1 to 3), so a stored consent always names the words that
             were on the screen.
+    NameserverSnapshot:
+      type: object
+      required: [migration_id, zone, source, old_nameservers, taken_at, records]
+      properties:
+        migration_id: { type: string }
+        zone: { type: string }
+        source: { type: string, description: How the records were copied (the migration's `copy_source`). }
+        old_nameservers: { type: array, items: { type: string } }
+        taken_at: { type: string, format: date-time }
+        records:
+          type: array
+          items:
+            type: object
+            required: [name, type]
+            properties:
+              name: { type: string }
+              type: { type: string }
+              value: { type: string }
+              ttl: { type: integer }
+              priority: { type: integer }
     NameserverRollbackRequest:
       type: object
       additionalProperties: false
       properties:
+        restore_records:
+          type: boolean
+          default: true
+          description: >-
+            On a move back to the registrar's own DNS made through its API, also
+            add the domain's old records there (`records_restored` counts them).
+            `false` skips it.
         rollback_target:
           type: string
           enum: [previous, registrar_default]
@@ -17570,7 +17819,8 @@ components:
             (refused with `409 old_dns_gone` when they no longer answer for the
             zone, as after Cloudflare deleted a moved zone). `registrar_default`:
             the registrar's own DNS, through its reset call where it has one
-            (Namecheap, Spaceship, Name.com, Porkbun, Hostinger), the cloud
+            (Namecheap, Spaceship, Name.com, Porkbun, Hostinger, Gandi,
+            OVHcloud), the cloud
             browser, or the person. Omitted: `previous` while the old
             nameservers still answer, else `registrar_default` (the migration's
             `rollback_default`).
@@ -17603,7 +17853,8 @@ components:
             whose write to the DNS servers failed is retried, never switched
             to. `needs_review`: the copy is not proven complete (it was read
             from public DNS, which can't list a zone, or some records could not
-            be carried over); a person checks `copy_warnings` and confirms
+            be carried over), or the new nameservers did not answer like the old
+            ones (`verify_diffs`); a person checks `copy_warnings` and confirms
             with `copy_reviewed`.
             `needs_dnssec_off`: DNSSEC must be turned off at the registrar
             first. `waiting_ds`: DNSSEC is off; waiting for the registry to
@@ -17669,11 +17920,13 @@ components:
         email_kinds: { type: array, items: { type: string, enum: [mx, spf, dkim, dmarc] } }
         copy_source:
           type: string
-          enum: [api, discovery, existing_zone]
+          enum: [api, transfer, discovery, existing_zone]
           description: >-
             How the records were copied. `api`: the whole zone, read through a
             key we hold at the DNS host the domain used (a kept sign in or a
-            connected account there); proven complete. `discovery`: read from
+            connected account there); proven complete. `transfer`: the whole
+            zone, copied from the old nameservers directly; proven complete.
+            `discovery`: read from
             public DNS at the names domains commonly use; a person confirms it.
             `existing_zone`: the platform's zone already held records, which
             were kept.
@@ -17682,6 +17935,37 @@ components:
           items: { type: string }
           description: 'What a person should check before the switch: records left out (a Cloudflare proxied record answers with Cloudflare''s addresses, not the origin), lookups that went unanswered, forwarding that stays at the old host.'
         copy_reviewed_at: { type: string, format: date-time, description: When a person confirmed a copy that is not proven complete. }
+        verify_diffs:
+          type: array
+          items: { type: string }
+          description: >-
+            Differences found before the switch between what the old nameservers
+            and the new ones answer (also listed in `copy_warnings`). The move
+            waits in `needs_review` until a person confirms them with
+            `copy_reviewed`; a confirmed difference does not stop it again.
+        verified_at: { type: string, format: date-time, description: When the new nameservers last answered like the old ones before the switch. }
+        update_lock:
+          type: string
+          enum: [client, server]
+          description: >-
+            The domain is locked against changes at the registry, so its
+            nameservers can't change until the lock is lifted: `client` the
+            owner turns off at the registrar (often called domain protection),
+            `server` only the registrar's support can lift. Absent when not
+            locked or not known.
+        overlap_until:
+          type: string
+          format: date-time
+          description: >-
+            For an active move: until when some networks may still use the old
+            nameservers. Keep the old DNS host's records until then.
+        resolvers_on_old:
+          type: array
+          items: { type: string }
+          description: Public resolvers that still used the old nameservers when last checked, during the overlap.
+        records_restored:
+          type: integer
+          description: How many of the old records a move back to the registrar's own DNS added there.
         ds_present: { type: boolean, description: The registry published a DS record (DNSSEC was on) during the move. }
         ds_removed_at: { type: string, format: date-time }
         ds_cleared_at: { type: string, format: date-time }
