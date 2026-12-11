@@ -17,11 +17,19 @@ application to a dated API version.
 
 ## Notable milestones
 
-- **December 10, 2026: review the changes after the sign-in.** `POST /v1/connections/{id}/oauth:start` takes an
+- **December 11, 2026: review the changes after the sign-in.** `POST /v1/connections/{id}/oauth:start` takes an
   optional `hold_write`. When the answer carries `hold_write: true`, the sign-in writes nothing and its message
   carries `held: true`; the new `POST /v1/connections/{id}:review` with `decision` set to `accept` or `decline` then
   writes the records or writes nothing. A held sign-in waits up to 15 minutes. A client that does not send
   `hold_write` sees no change. See [Accept or decline a held sign-in](/docs/api-reference/connections/reviewConnection).
+- **December 7, 2026: `2026-11-28` is the current API date (changed, deprecated).** An application you create from now on
+  is pinned to `2026-11-28`, and `GET /v1/api-versions` names it as `current`. Under it the error codes
+  `InvalidNameservers` and `ProviderAuthenticationError` are sent as `invalid_nameservers` and
+  `provider_authentication_error`, and the sell order keys are snake case (`order_id`, `reg_order_id`, `job_id`,
+  `free_domain`, `created_at`). An application that is already pinned, or that has no pin, keeps the date it has, and a
+  call that sends `CustomDomain-Version` is answered under that date. The date `2026-11-22` is now deprecated: calls
+  answered under it carry `Deprecation` and `Sunset` response headers, and the `Sunset` date is December 7, 2027. See
+  [The API dates that can be named](/docs/api-reference/applications/listApiVersions).
 - **November 27, 2026: clearer answers for a repeated purchase request.** `POST /v1/registrar/purchase` now returns
   the first result, with `Idempotency-Replayed: true`, when the same `Idempotency-Key` and body are sent again. The
   same key with a different body answers `422 idempotency_key_reused`, and a key whose first request is still
