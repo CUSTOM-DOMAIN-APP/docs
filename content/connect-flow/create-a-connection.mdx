@@ -31,7 +31,7 @@ Optional body fields:
 
 | Field | Meaning |
 | --- | --- |
-| `application_url` | The [Power](/docs/connect-flow/routing) origin the edge proxies this connection to. Validated before anything is written (absolute `http` or `https`, no private or loopback addresses). Power is part of the Growth plan and up: on a plan without it the create is refused with `402 plan_upgrade_required` and nothing is stored. |
+| `application_url` | The [Power](/docs/connect-flow/routing) origin the edge proxies this connection to. Validated before anything is written (absolute `http` or `https`, no private or loopback addresses). Power is part of the Scale plan and up: on a plan without it the create is refused with `402 plan_upgrade_required` and nothing is stored. |
 | `www_redirect` | Also write the `www` record and redirect it. Defaults to `false`. |
 | `override_spf` | Replace an existing SPF record instead of merging into it. Honoured only when the provider's `spf_override_support` capability is `true`; otherwise the existing record is merged. Defaults to `false`. |
 | `validate_dmarc` | Accepted and echoed back, not acted on yet. Defaults to `false`. |
@@ -42,10 +42,11 @@ Optional body fields:
 | `end_user_email` | The end user's email address, so a [Move](/docs/connect-flow/end-user-notices) emails them the new records. Wins over one given when the token was minted. Only an API key replaces an address the connection already has: a widget token's create keeps the stored one, a widget token bound to another end user stores none, and a delegated agent token that sends one is refused with `403`. |
 | `application_id` | API key callers only: create on another application of the same workspace. A widget or agent token can only name its own. |
 
-Unknown fields are rejected with `400`. A workspace without an active or
-trialing subscription gets `402` `billing_required`, and a plan at its domain
-limit gets `402` `quota_exceeded`. A new workspace's
-[first ten domains are free](/docs/billing/plans-and-quotas#the-first-ten-domains-are-free).
+Unknown fields are rejected with `400`. A workspace without an active
+subscription gets `402` `billing_required`, and a workspace on the earlier Starter plan at its domain
+limit gets `402` `quota_exceeded`. Core, Scale and Enterprise include a number of domains each month
+and keep connecting past it; see
+[Past the included domains](/docs/billing/plans-and-quotas#past-the-included-domains).
 
 ## Response
 

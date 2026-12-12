@@ -2,8 +2,8 @@
 title: "Billing and usage"
 icon: CreditCard
 metaTitle: "Billing and usage | CustomDomain docs"
-description: "Plans, trials, usage and how billing works."
-metaDescription: "The plan catalog and entitlements, trials and subscriptions, how metered monthly domain usage and quotas work, and how Stripe checkout and the portal fit in."
+description: "Plans, usage and how billing works."
+metaDescription: "The Core, Scale and Enterprise plans and what each includes, how the monthly domain allowance is counted, how subscriptions work with no free trial, and how Stripe checkout and the portal fit in."
 ---
 
 ## In the console [#in-the-console]
@@ -23,85 +23,137 @@ A deployment's operator can change some of them without a release.
 They can change a plan's price (`price_cents`) and its domain allowance (`domains_per_year`, and so `domains_per_month`).
 They can also change its trial (`trial_days`) and whether it blocks at quota (`hard_cap`).
 So read them from `GET /v1/plans` instead of hard coding them.
-`billing.trial_days` is the default plan's trial.
+`billing.trial_days` is the default plan's trial, and it is `0`: no plan has a free trial.
 
 <OpenInConsole to="/app/billing/plans" label="Open Plans in console" />
 
-Which plan includes what is in the table below, built from the product catalog.
+There are two plans you buy yourself, **Core** and **Scale**, and **Enterprise**, which you arrange with us.
+There is no free trial on any plan.
+**Sandbox** is free to test with and is not a plan: see [Sandbox](/docs/build/sandbox).
+
+| | Core | Scale | Enterprise |
+| --- | --- | --- | --- |
+| Price per month | $99 | $899 | Contact us |
+| Domains connected each calendar month, included | 100 | 1,000 | Agreed in your contract |
+| Free trial | None | None | None |
+| How you buy it | Checkout in the console or API | Checkout in the console or API | Contact sales |
+
+Core and Scale are the plans on sale. Core is setup, the API and the widget; Scale adds serving on our edge with HTTPS.
+Which plan includes what is in the table further down, built from the product catalog.
 An unentitled tenant gets `402 plan_upgrade_required`.
-Prices, trials and allowances come from `GET /v1/plans`.
+Prices and allowances come from `GET /v1/plans`; the figures above are the defaults.
+
+### What "includes" counts
+
+Each plan includes a number of **domains connected each calendar month**. Three details decide what the number counts:
+
+- The month is the UTC calendar month, not your billing date. The allowance does not roll over.
+- A hostname counts once per workspace per month. The apex, each subdomain and a standalone `www` each count one.
+- It counts connections made, not domains currently connected. Removing a domain does not lower the count.
+
+The count is kept in memory, so a hostname connected again after a restart can count a second time. A count can therefore run slightly high, never low.
+
+Past the included number, connections keep working. They are recorded and shown in your usage, and nothing is refused or charged.
+Need more? Move to Scale. Past 1,000 a month, talk to us about Enterprise.
+See [Past the included domains](#past-the-included-domains).
+
+### Earlier plans
+
+Starter, Startup and Growth are no longer sold, and Premium is not offered.
+A workspace that already subscribed keeps the plan, price and allowance it has, and can switch to Core or Scale from **Billing**.
+It cannot switch back to an earlier plan.
+
+| Earlier plan | Price per month | Allowance | Serving on our edge with HTTPS |
+| --- | --- | --- | --- |
+| Starter | $10 | 10 domains in any 12 months | No |
+| Startup | $149 | 600 domains a year (50 a month) | No |
+| Growth | $649 | 600 domains a year (50 a month) | Yes |
+
+Only Starter stops connections at its allowance.
+The plan list, `GET /v1/plans`, shows the plans on sale. A workspace on an earlier plan sees its own plan on **Billing**.
+
+### Coverage
+
+Coverage does not depend on the plan: every plan gets the same engine.
+
+{/* catalog:coverage */}
+
+| Coverage | Every plan |
+| --- | --- |
+| DNS and registrar providers | 339 active |
+
+{/* /catalog:coverage */}
 
 ### What each plan includes
 
 {/* catalog:plans-table */}
 
-| Feature | Starter | Startup | Growth | Premium | Enterprise |
-| --- | --- | --- | --- | --- | --- |
-| **Connect** |  |  |  |  |  |
-| [Widget](/docs/widget-sdk/overview) | Yes | Yes | Yes | Yes | Yes |
-| [Automatic setup](/docs/connect-flow/overview) | Yes | Yes | Yes | Yes | Yes |
-| [Add the records by hand](/docs/dns/bring-your-own-records) | Yes | Yes | Yes | Yes | Yes |
-| [Domain providers](/docs/dns/providers) | Yes | Yes | Yes | Yes | Yes |
-| [Root domains and subdomains](/docs/dns/root-domains) | Yes | Yes | Yes | Yes | Yes |
-| [Email records](/docs/dns/email-dns) | Yes | Yes | Yes | Yes | Yes |
-| [Reconnect and remove](/docs/connect-flow/offboarding) | Yes | Yes | Yes | Yes | Yes |
-| [Saved access](/docs/connect-flow/provider-accounts) | Yes | Yes | Yes | Yes | Yes |
-| **Build** |  |  |  |  |  |
-| [Keys](/docs/build/keys) | Yes | Yes | Yes | Yes | Yes |
-| [Install](/docs/widget-sdk/installation-and-embed) | Yes | Yes | Yes | Yes | Yes |
-| [Widget tokens](/docs/authentication/widget-tokens) | Yes | Yes | Yes | Yes | Yes |
-| [Sandbox](/docs/build/sandbox) | Yes | Yes | Yes | Yes | Yes |
-| [API](/docs/build/api) | Yes | Yes | Yes | Yes | Yes |
-| [Webhooks](/docs/webhooks/overview) | Yes | Yes | Yes | Yes | Yes |
-| [AI tools](/docs/mcp/overview) | Yes | Yes | Yes | Yes | Yes |
-| [Auto-install](/docs/quickstart/terminal) | Yes | Yes | Yes | Yes | Yes |
-| **Design** |  |  |  |  |  |
-| [Branding](/docs/design/branding) | Yes | Yes | Yes | Yes | Yes |
-| [Languages](/docs/design/languages) | Yes | Yes | Yes | Yes | Yes |
-| [Native](/docs/design/native) | Yes | Yes | Yes | Yes | Yes |
-| [White label](/docs/design/white-label) | No | No | No | No | Yes |
-| **Serve** |  |  |  |  |  |
-| [Hosting](/docs/guides/hosting-modes) | Yes | Yes | Yes | Yes | Yes |
-| [Serving and HTTPS](/docs/connect-flow/certificates) | No | No | Yes | Yes | Yes |
-| [Secure sign-in](/docs/guides/secure-sign-in) | No | No | Yes | Yes | Yes |
-| [Forwarding](/docs/connect-flow/forwarding) | No | No | Yes | Yes | Yes |
-| **Analytics** |  |  |  |  |  |
-| [Connections](/docs/concepts/connections) | Yes | Yes | Yes | Yes | Yes |
-| [Domains](/docs/analytics/domains) | Yes | Yes | Yes | Yes | Yes |
-| [Funnel](/docs/analytics/funnel) | Yes | Yes | Yes | Yes | Yes |
-| [Traffic](/docs/analytics/traffic) | No | No | Yes | Yes | Yes |
-| [Monitoring](/docs/connect-flow/monitoring) | No | No | No | Yes | Yes |
-| [Notifications](/docs/guides/notifications) | Yes | Yes | Yes | Yes | Yes |
-| **Workspace** |  |  |  |  |  |
-| [Applications](/docs/concepts/applications) | Yes | Yes | Yes | Yes | Yes |
-| [Team and roles](/docs/guides/team-and-roles) | Yes | Yes | Yes | Yes | Yes |
-| [Billing and usage](/docs/billing/plans-and-quotas) | Yes | Yes | Yes | Yes | Yes |
-| [Single sign-on](/docs/guides/single-sign-on) | No | No | No | No | No |
-| [Audit history](/docs/guides/audit-log) | No | No | No | No | No |
-| [API access](/docs/workspace/api-access) | Yes | Yes | Yes | Yes | Yes |
+| Feature | Core | Scale | Enterprise |
+| --- | --- | --- | --- |
+| **Connect** |  |  |  |
+| [Widget](/docs/widget-sdk/overview) | Yes | Yes | Yes |
+| [Automatic setup](/docs/connect-flow/overview) | Yes | Yes | Yes |
+| [Add the records by hand](/docs/dns/bring-your-own-records) | Yes | Yes | Yes |
+| [Domain providers](/docs/dns/providers) | Yes | Yes | Yes |
+| [Root domains and subdomains](/docs/dns/root-domains) | Yes | Yes | Yes |
+| [Email records](/docs/dns/email-dns) | Yes | Yes | Yes |
+| [Reconnect and remove](/docs/connect-flow/offboarding) | Yes | Yes | Yes |
+| [Saved access](/docs/connect-flow/provider-accounts) | Yes | Yes | Yes |
+| **Build** |  |  |  |
+| [Keys](/docs/build/keys) | Yes | Yes | Yes |
+| [Install](/docs/widget-sdk/installation-and-embed) | Yes | Yes | Yes |
+| [Widget tokens](/docs/authentication/widget-tokens) | Yes | Yes | Yes |
+| [Sandbox](/docs/build/sandbox) | Yes | Yes | Yes |
+| [API](/docs/build/api) | Yes | Yes | Yes |
+| [Webhooks](/docs/webhooks/overview) | Yes | Yes | Yes |
+| [AI tools](/docs/mcp/overview) | Yes | Yes | Yes |
+| [Auto-install](/docs/quickstart/terminal) | Yes | Yes | Yes |
+| **Design** |  |  |  |
+| [Branding](/docs/design/branding) | Yes | Yes | Yes |
+| [Languages](/docs/design/languages) | Yes | Yes | Yes |
+| [Native](/docs/design/native) | Yes | Yes | Yes |
+| [White label](/docs/design/white-label) | No | No | Yes |
+| **Serve** |  |  |  |
+| [Hosting](/docs/guides/hosting-modes) | Yes | Yes | Yes |
+| [Serving and HTTPS](/docs/connect-flow/certificates) | No | Yes | Yes |
+| [Secure sign-in](/docs/guides/secure-sign-in) | No | Yes | Yes |
+| [Forwarding](/docs/connect-flow/forwarding) | No | Yes | Yes |
+| **Analytics** |  |  |  |
+| [Connections](/docs/concepts/connections) | Yes | Yes | Yes |
+| [Domains](/docs/analytics/domains) | Yes | Yes | Yes |
+| [Funnel](/docs/analytics/funnel) | Yes | Yes | Yes |
+| [Traffic](/docs/analytics/traffic) | No | Yes | Yes |
+| [Notifications](/docs/guides/notifications) | Yes | Yes | Yes |
+| **Workspace** |  |  |  |
+| [Applications](/docs/concepts/applications) | Yes | Yes | Yes |
+| [Team and roles](/docs/guides/team-and-roles) | Yes | Yes | Yes |
+| [Billing and usage](/docs/billing/plans-and-quotas) | Yes | Yes | Yes |
+| [API access](/docs/workspace/api-access) | Yes | Yes | Yes |
 
 {/* /catalog:plans-table */}
 
-**Starter replaced the Free plan on 2026-09-29.** `free` is retired.
+Enterprise adds white label and tailored terms.
+
+**The Free plan was retired on 2026-09-29.** `free` is retired.
 No new workspace is put on it, `GET /v1/plans` no longer lists it, and Checkout refuses it.
 Workspaces that were on Free keep working while they move to a paid plan.
 See [The Free plan's retirement](#the-free-plans-retirement).
 
 ### Two numbers, and which one gates you
 
-A tier is **sold** annually. The meter counts domain connections per UTC
+The allowance is stated for each calendar month. The meter counts domain connections per UTC
 calendar month, and the quota gate compares a count against the plan's
 **`quota`** over its **`quota_window_months`**:
 
-- **A plan with a hard cap** is held to its `quota` over its `quota_window_months`.
+- **A plan with a hard cap** (only the earlier Starter plan, and the retired `free`) is held to its `quota` over its `quota_window_months`.
   The gate adds this month's count to the months before it in the window.
-- **Every other plan: its monthly slice, `domains_per_month`**, which is
-  `ceil(domains_per_year / 12)`, over 1 month. Ceiling division means the annualized entitlement
-  never shrinks below what was sold.
+- **Every other plan: its monthly allowance, `domains_per_month`**, over 1 month.
+  It is `ceil(domains_per_year / 12)`, which gives exactly 100 for Core and 1,000 for Scale.
+  The public plan list leaves out both numbers for Enterprise, whose allowance is set in its contract.
 
 > **Whether that monthly number *blocks* depends on the plan and on the deployment.**
 > The plan property is `hard_cap`, and it is `true` only on `starter` (and the retired `free`).
-> See [Overage](#overage) for why no larger tier is ever refused.
+> See [Past the included domains](#past-the-included-domains) for why Core, Scale and Enterprise are never refused.
 > Read `quota_enforced` on the usage response to see whether a refusal is possible right now.
 > A billing lookup error never blocks a customer from connecting.
 
@@ -110,9 +162,8 @@ All of these are published on `GET /v1/plans` (`domains_per_year`,
 compares its `quota_used` (the count over the window) with `quota`; its `used`
 stays this month's count.
 
-Self-serve plans (`starter`, `startup`, `growth`) are bought through Stripe
-Checkout. `premium` and `enterprise` route to a "book a demo" CTA and have no
-public price.
+Self-serve plans (`core` and `scale`) are bought through Stripe
+Checkout. `enterprise` routes to contact sales and has no public price.
 
 **White-label is enforced on the server, not just hidden in the console.**
 A direct widget `open()` always applies whatever branding you configure.
@@ -130,28 +181,27 @@ See [Widget SDK reference](/docs/widget-sdk/reference#white-label-configuration)
 > Nothing probes a domain or origin for reachability, status code or latency, so there is no uptime monitoring.
 > Drift alerts are delivered only where they are switched on for the service (see [Webhooks](/docs/webhooks/overview)).
 
-## Subscriptions and trials
+## Subscriptions
 
-14 day free trial. Your first ten domains connect free, before you pick a plan. No card needed to sign up.
+There is no free trial. You pick Core or Scale, and the card is charged when you subscribe.
+Sandbox is free to test with.
 
-Every workspace needs an active subscription, or a free trial of one, to connect **new** domains.
+Every workspace needs an active subscription to connect **new** domains.
 It also needs one to hold **new credentials**: creating an API key, creating an application, and rotating an application's secret.
-The one exception is a new workspace's **first ten domains**, which are free (see [The first ten domains are free](#the-first-ten-domains-are-free)).
+Sandbox applications and their keys are the exception: they are free to test with and need no subscription.
 Billing never touches domains that are already connected.
 Live traffic, certificate renewals, rechecks and monitoring carry on whatever the billing state.
 Credentials that already exist keep working.
 
 - **A new workspace** can look around first.
-  Signing up does not require a card.
-  You can check domains, design and preview your widget, and read the docs without one.
-  Your first ten domains also connect without one.
+  You can check domains, design and preview your widget, run everything in the Sandbox, and read the docs before you choose a plan.
   You can start a plan from the console whenever you are ready, and you can skip the offer.
-  We ask for the card where it is needed: when you create an API key, create an application, or connect an eleventh domain.
-  That starts a **14 day free trial** in a checkout on the page itself, not a pop-up.
+  A plan is needed when you connect a domain, create an API key or create an application.
+  Checkout then opens on the page itself, not in a pop-up.
   The order summary, the total and the buttons are the console's own, in light or dark.
   Only the card fields are Stripe's.
-  The first charge happens when the trial ends, and canceling before then costs nothing.
-  Until the trial starts, new credentials are refused, and so is every connection after the first.
+  The first charge happens when you subscribe.
+  Until you subscribe, new credentials and new connections are refused.
 - **Promotion codes** go in the order summary of the checkout.
   You can also send one as `promotion_code` when you start a checkout yourself (`POST /v1/billing/checkout`).
   Or apply one to a running subscription with `POST /v1/billing/promotion-code`.
@@ -165,8 +215,9 @@ Credentials that already exist keep working.
   The card fields of the old one are empty again.
   Neither charges anything until the payment is confirmed.
 - **Changing plans** on a running subscription is
-  `POST /v1/billing/change-plan`; Stripe prorates the difference. During a
-  trial, the new price applies from the trial's end.
+  `POST /v1/billing/change-plan`; Stripe prorates the difference. On a trial
+  that began under an earlier plan, the new price applies from the trial's end.
+  Core and Scale are the plans you can switch to.
 - **Card updates and cancellation** happen in the Stripe Billing Portal
   (`POST /v1/billing/portal`, with `flow: "payment_method_update"` or
   `"subscription_cancel"` to open straight at that task).
@@ -178,13 +229,13 @@ of eight states. Only the last two refuse new connections.
 
 | State | Meaning | New connections |
 | --- | --- | --- |
-| `trialing` | In the free trial of a paid plan; the first charge is at `trial_ends_at`. | allowed |
+| `trialing` | In a trial that began under an earlier plan; the first charge is at `trial_ends_at`. Core and Scale have no trial, so a new subscription is never in this state. | allowed |
 | `active` | A paid subscription in good standing. | allowed |
 | `past_due` | A payment failed and Stripe is retrying it. Owners and admins are asked to update the card; nothing else changes. | allowed |
 | `comped` | Complimentary access granted by CustomDomain™ (until `comped_until`, or with no end). | allowed |
 | `grace` | A workspace that was on Free, inside its 14 day grace period. | allowed |
 | `legacy_free` | A Free workspace whose grace has not started yet. | allowed |
-| `blocked` | No subscription after the trial, grace or comp (`reason`: `setup_required`, `grace_ended`, `comp_ended`), or a subscription Stripe gave up on after its retries (`unpaid`). | **refused** (except a new workspace's first ten domains) |
+| `blocked` | No subscription yet, or none after the trial, grace or comp (`reason`: `setup_required`, `grace_ended`, `comp_ended`), or a subscription Stripe gave up on after its retries (`unpaid`). | **refused** |
 | `canceled` | The subscription ended. | **refused** |
 
 `GET /v1/billing/status` also returns `payment_method`: what the workspace is charged on, or `null` when there is none.
@@ -201,7 +252,7 @@ Checkout opens with the owner's email already filled in.
 
 The control plane refuses at one place, before a connection is created.
 That covers every surface that can start one: the console, the API, bulk connect, the MCP server, the embedded widget and the start of a domain purchase.
-Three more calls are refused the same way while a workspace has no trial or subscription.
+Three more calls are refused the same way while a workspace has no subscription.
 They are creating an API key (`POST /v1/applications/{id}/keys`) and creating an application (`POST /v1/applications` with an API key).
 The third is rotating an application's secret (`POST /v1/applications/{id}/client-secret:rotate`).
 So a widget you embed never meets a billing refusal in front of your own customers.
@@ -215,50 +266,15 @@ Reading, listing, checking domains and the billing routes themselves stay open.
   `customdomain:error` event.
 
 The requirement is on by default. When it is off, or on a deployment where no
-Starter price is configured (so nobody could subscribe), nothing is refused. The check fails open on a lookup error.
+Core price is configured (so nobody could subscribe), nothing is refused. The check fails open on a lookup error.
 
 ### The first ten domains are free
 
-A brand new workspace has never had a subscription or a trial.
-It connects its **first ten** domains without a card, from the console, the API, the MCP server or the embedded widget.
-So you can see your domains work before we ask for one.
-While the workspace has fewer than ten pending, propagating or live connections, a new connection goes through.
-So does the start of a domain purchase.
-A connection that failed does not count.
-Posting the same domain again returns it with `200`, as it always did.
-Removing a domain frees its place at once.
-The eleventh domain is refused with `402 billing_required`, whose `title` says a card is needed to connect more domains.
-Creating an API key or an application still needs the trial.
-
-`GET /v1/billing/notice` and `GET /v1/billing/status` carry `first_domain_free: true` for such a workspace, for owners and admins only.
-They add `free_domains`, how many domains it may connect before a card (ten).
-While a free domain is left, `restricted` is `false`, and the console says "Your first 10 domains are free".
-Once all of them are connected, `restricted` is `true`, and the notice says a card is for more domains.
-
-The console asks owners and admins for a card only once every free place is used.
-With one to nine of the ten connected, nobody is sent to the setup flow and no card prompt appears.
-You keep connecting.
-Once the tenth is connected, the live card and the domain page say a card is for more domains.
-The setup flow is offered once, the next time the console loads after the tenth is live, not while it is still connecting.
-Skipping it sticks, and invited teammates are never sent there.
-A billing read that fails never keeps anyone out of the console.
-With an allowance of one, all of this happens after that one domain, as before.
-`GET /v1/billing/standing` says the same to an agent or a server holding an API key.
-
-A domain that was a typo holds a free place until it is removed.
-Remove it from Domains, which frees its place at once.
-When a workspace's allowance is one, the Connect page also offers a shortcut.
-It removes the one domain still waiting for its records and connects the new one in the same step.
-
-Support can set a different number of free domains for a workspace, from 1 to 50.
-The same reads then say how many ("Your first 3 domains are free").
-Setting it back to `0` returns the workspace to the default of ten.
-It changes nothing for a workspace the rule does not cover.
-
-The free domains stay as long as the workspace has no subscription, because billing never touches a live domain.
-The rule never applies to a workspace that had a trial, a subscription, a comp or the Free plan.
-Its switch is `BILLING_FIRST_DOMAIN_FREE`, which defaults to `1`.
-With it set to `0`, or switched off at runtime, a new workspace is refused its first connection, exactly as before.
+This rule has ended. A new workspace no longer connects any domain before it subscribes, and signing up no longer includes free domains.
+Domains that a workspace connected under the old rule stay connected, because billing never touches a live domain.
+Sandbox is free to test with, and its test connections use CustomDomain™'s own test domains.
+Support can still allow a workspace a set number of domains, from 1 to 50, before it subscribes, for a pilot or a prospect.
+Creating a live API key or an application needs a plan.
 
 ### The Free plan's retirement
 
@@ -272,8 +288,7 @@ A workspace that was on Free keeps its 10 domains a year while it moves:
    Owners and admins see the setup flow when they sign in to their own workspace, with a "Not now" for the rest of that session.
    Someone who joined the workspace by invite gets the banner instead.
    They also see a banner on every console page, and get email reminders with 7, 3 and 1 days left.
-3. **Subscribing during the grace costs nothing before the grace ends:** the
-   subscription starts with a trial that runs exactly to the grace's end.
+3. **Subscribing during the grace is charged that day.** There is no trial: the grace is time to choose Core or Scale, not a free period.
 4. **After the grace**, without a subscription, new connections are refused.
    Live domains keep serving.
 
@@ -297,7 +312,7 @@ are emailed when the 30 days start, with the date, and again 7 days and 1 day
 before. After that the domains show a neutral hold page until a paid plan is
 active again, and then they serve again at once.
 
-- A `past_due` plan (Stripe still retrying), a running trial, a workspace that
+- A `past_due` plan (Stripe still retrying), a running trial from an earlier plan, a workspace that
   never subscribed and a comped workspace never lapse.
 - The hold page is a plain `503` that says "This site is temporarily unavailable."
   It carries no brand and no link, asks search engines not to index it, and sets `Retry-After` to an hour.
@@ -321,8 +336,8 @@ Owners and admins of the workspace get these, each exactly once:
 
 | Email | When |
 | --- | --- |
-| Trial started | The trial begins (Checkout completed). |
-| Trial ending | 3 days before the first charge. |
+| Trial started | A trial begins (Checkout completed). Only a trial that began under an earlier plan; Core and Scale have none. |
+| Trial ending | 3 days before the first charge of such a trial. |
 | Payment failed | A charge fails; links to the card update in the Billing Portal. |
 | Free plan ending | The grace starts, and again with 7, 3 and 1 days left. |
 | New connections paused | The workspace becomes restricted (grace or comp ended, or unpaid after retries). |
@@ -345,15 +360,15 @@ derived from the authenticated credential, never a query parameter, and
 {
   "org": "ten_1a2b3c",
   "period": "2026-07",
-  "used": 412,
+  "used": 112,
   "mode": "live",
-  "plan": "growth",
-  "plan_name": "Growth",
-  "quota": 50,
-  "limit": 50,
-  "quota_used": 412,
+  "plan": "core",
+  "plan_name": "Core",
+  "quota": 100,
+  "limit": 100,
+  "quota_used": 112,
   "quota_window_months": 1,
-  "metered": true,
+  "metered": false,
   "hard_cap": false,
   "status": "active",
   "billing_state": "active",
@@ -367,8 +382,8 @@ derived from the authenticated credential, never a query parameter, and
 `used` is this month's count.
 Compare **`quota_used`** against **`quota`**.
 `quota_used` is the count over the last `quota_window_months` months.
-That's 12 on Starter, so this month plus the 11 before it, and 1 on every other tier, where it equals `used`.
-`quota` is the plan's allowance over that window, and `0` means unlimited.
+That's 12 on the earlier Starter plan, so this month plus the 11 before it, and 1 on every other tier, where it equals `used`.
+`quota` is the plan's allowance over that window, and `0` means the plan carries no allowance number.
 `limit` is an alias carrying the same value.
 The published schema always declared `limit`, while the handler only ever emitted `quota`.
 So both are sent now, and you can read either.
@@ -377,43 +392,42 @@ They are only sent to a credential that holds `billing:manage`.
 
 `quota_state` is the server's own verdict: `ok`, `approaching` (at or past 80%
 of quota) or `at_limit`. `remaining` is `quota - quota_used` floored at zero,
-omitted entirely on an unlimited plan.
+omitted entirely on a plan with no allowance number.
 
 `hard_cap` is the plan's refusal policy, and it is `true` only on `starter`.
 `quota_enforced` reports whether a `402` is actually possible **right now**.
 It needs `hard_cap` *and* enforcement to be on for the deployment.
-On every larger tier, `quota_enforced` is `false` at any usage.
-The example above is a `growth` tenant at 412 used against a quota of 50.
+On every other tier, `quota_enforced` is `false` at any usage.
+The example above is a `core` tenant at 112 used against a quota of 100.
 It reads `at_limit` and `quota_enforced: false`, and nothing is refused.
 Treat `at_limit` as "over the line", never as "blocked", and check `quota_enforced` for that.
 
-### Overage
+### Past the included domains
 
-**No plan above Starter is ever refused a connection at quota.**
-On `startup`, `growth`, `premium` and `enterprise`, a connection past the monthly quota is allowed.
-It is recorded as overage and surfaced, never blocked.
+**No plan is refused a connection at its included number, except the earlier Starter plan.**
+On Core, Scale, Enterprise and the earlier Startup, Growth and Premium plans, a connection past the monthly number is allowed.
+It is recorded and shown in your usage, never refused and never charged.
 `starter` is the only tier that returns `402 quota_exceeded` at its quota, where the deployment enforces quotas at all.
 
 The reason is the blast radius of the refusal, not generosity.
 The quota gate sits on the connection path that the **embedded widget** calls with an end user credential.
 So a `402` does not land on the tenant's admin.
 It lands on *their* end user, mid-connect, inside the customer's own signup funnel.
-Breaking a paying customer's funnel to collect overage is a bad trade at any quota.
-It is worse here, because **no code path has ever reported usage to Stripe**.
+Breaking a paying customer's funnel over a monthly number is a bad trade at any size.
+Nothing is charged for connections past the included number either, because **no code path has ever reported usage to Stripe**.
 The Stripe client has no usage record or meter event call at all.
-So the debt being enforced was never billed in the first place.
 
-Overage is recorded and surfaced instead.
+The number is recorded and surfaced instead.
 `/v1/billing/usage` reports `quota_state` and `remaining`.
-The console warns at 80%, and again past quota.
+The console warns at 80%, and again past the number.
 The usage band feeds the CRM, so the account team can right-size the plan.
-An overage becomes a conversation, not an outage.
+Going past the number becomes a conversation, not an outage: need more, move to Scale; past 1,000 a month, talk to us about Enterprise.
 
-`metered` on `growth`/`enterprise` describes how a tier is *priced* and carries
+`metered` on the earlier `growth` tier and on `enterprise` describes how a tier is *priced* and carries
 no enforcement meaning at all. Read **`hard_cap`** for a plan's refusal policy.
 
 > **Retraction.** An earlier revision of this page said every tier was hard capped.
-> It promised metered tiers would only stop blocking *in the same change that started charging for overage*.
+> It promised metered tiers would only stop blocking *in the same change that started charging for connections past the number*.
 > **That promise is withdrawn.**
 > Paid tiers stopped blocking, and no charging was introduced.
 > The change is strictly in the customer's favour.
@@ -426,11 +440,11 @@ no enforcement meaning at all. Read **`hard_cap`** for a plan's refusal policy.
 <OpenInConsole to="/app/billing" label="Open Billing in console" />
 
 ```bash
-# Start a Stripe Checkout for a self-serve plan (a new workspace gets its 14 day trial)
+# Start a Stripe Checkout for a self-serve plan (charged when you subscribe; there is no free trial)
 curl -X POST https://api.customdomain.ai/v1/billing/checkout \
   -H "Authorization: Bearer <KEY>" -H "Content-Type: application/json" \
-  -d '{"plan":"starter","success_url":"https://app.acme.example/ok","cancel_url":"https://app.acme.example/cancel"}'
-# → { "id": "cs_...", "url": "https://checkout.stripe.com/...", "trial_days": 14, "first_charge_at": "..." }
+  -d '{"plan":"core","success_url":"https://app.acme.example/ok","cancel_url":"https://app.acme.example/cancel"}'
+# → { "id": "cs_...", "url": "https://checkout.stripe.com/...", "trial_days": 0, "first_charge_at": "..." }
 
 # Open the Stripe Billing Portal at the card update (requires a prior checkout)
 curl -X POST https://api.customdomain.ai/v1/billing/portal \
@@ -459,7 +473,7 @@ So to change the code, start the checkout again with the new one (or none), and 
 ```bash
 curl -X POST https://api.customdomain.ai/v1/billing/checkout \
   -H "Authorization: Bearer <KEY>" -H "Content-Type: application/json" \
-  -d '{"plan":"starter","return_url":"https://app.acme.example/done","promotion_code":"LAUNCH50"}'
+  -d '{"plan":"core","return_url":"https://app.acme.example/done","promotion_code":"LAUNCH50"}'
 ```
 
 `ui_mode` is optional and picks how the session is shown.
@@ -468,7 +482,7 @@ Leave it out, or send `embedded`, and nothing changes.
 You then get Stripe Embedded Checkout, an iframe Stripe styles itself, when `return_url` is set.
 You get the hosted redirect when only `success_url` and `cancel_url` are set.
 `elements` is Elements with the Checkout Sessions API.
-You render the whole page: the plan, the price, the trial, the promotion code box and the totals.
+You render the whole page: the plan, the price, the promotion code box and the totals.
 You mount only Stripe's Payment Element with the returned `client_secret`, so the page can wear your own theme.
 It needs `return_url`.
 An `elements` session is created on Stripe API version `2026-08-26.dahlia`, pinned on that one request.
@@ -484,18 +498,18 @@ The same field works on `POST /v1/billing/setup` (save a card) and `POST /v1/reg
 ```bash
 curl -X POST https://api.customdomain.ai/v1/billing/checkout \
   -H "Authorization: Bearer <KEY>" -H "Content-Type: application/json" \
-  -d '{"plan":"starter","return_url":"https://app.acme.example/billing/return?session_id={CHECKOUT_SESSION_ID}","ui_mode":"elements"}'
-# → { "id": "cs_...", "client_secret": "cs_..._secret_...", "ui_mode": "elements", "trial_days": 14, "first_charge_at": "..." }
+  -d '{"plan":"core","return_url":"https://app.acme.example/billing/return?session_id={CHECKOUT_SESSION_ID}","ui_mode":"elements"}'
+# → { "id": "cs_...", "client_secret": "cs_..._secret_...", "ui_mode": "elements", "trial_days": 0, "first_charge_at": "..." }
 ```
 
 ### When the subscription is recorded
 
 **Starting a checkout grants nothing.**
 `POST /v1/billing/checkout` validates the tier.
-It rejects unknown ids, the retired `free` and the two contact-sales tiers with `400`.
+It rejects unknown ids, the retired `free`, the earlier `starter`, `startup` and `growth` plans, and the contact-sales tiers with `400`.
 Then it opens a Stripe session stamped with the tenant and tier.
 The subscription is recorded only from a session that reads `status: "complete"` **and** `payment_status: "paid"`.
-A trial reads `no_payment_required`, which also counts.
+A session with nothing to pay now (a trial begun under an earlier plan, or a code that covers the whole order) reads `no_payment_required`, which also counts.
 Two things can confirm it.
 One is Stripe's signature-verified `checkout.session.completed` event.
 The other is `POST /v1/billing/checkout:confirm`, which the console calls when Stripe returns the browser, and which reads the session from Stripe itself.

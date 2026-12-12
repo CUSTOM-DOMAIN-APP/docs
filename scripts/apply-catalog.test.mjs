@@ -9,7 +9,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyBlocks, numberWord, plansTable } from "./apply-catalog.mjs";
+import { applyBlocks, coverageBlock, numberWord, plansTable } from "./apply-catalog.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -20,7 +20,7 @@ const facts = () => ({
     { id: "b", name: "Secure", docs: null, included: { starter: false, growth: true } },
   ] }],
   console_links: [{ docs: "p", links: [{ route: "/app/x", label: "Open X in console", feature: "a" }] }],
-  counts: { providers_floor: 300, mcp_tools: 46 },
+  counts: { providers: 339, providers_floor: 300, mcp_tools: 46 },
 });
 
 test("the table has a row per feature and Yes or No per plan", () => {
@@ -60,6 +60,22 @@ test("a comment closed with --!> also ends a block", () => {
   assert.equal(applyBlocks(md, facts(), null), "<!-- catalog:providers-floor -->300<!-- /catalog:providers-floor --!>");
 });
 
+test("coverage prints the provider count alone until the facts carry a coverage block", () => {
+  const t = coverageBlock(facts());
+  assert.match(t, /\| DNS and registrar providers \| 339 active \|/);
+  assert.doesNotMatch(t, /Top-level domains|Countries and territories/);
+});
+
+test("coverage prints the top-level domain and country rows, with the label Countries and territories, from the facts", () => {
+  const f = facts();
+  f.coverage = { tlds: { root_zone: 1000, registrar_lookup: 900 }, countries_and_territories: { country_code_tlds: 200 } };
+  const t = coverageBlock(f);
+  assert.match(t, /\| Top-level domains \| A domain under any of the 1,000 delegated top-level domains can be checked \|/);
+  assert.match(t, /\| Countries and territories \| 200 \|/);
+  assert.match(t, /900 of them have a registrar lookup server/);
+  assert.doesNotMatch(t, /1,435|245/, "no figure is typed in the script");
+});
+
 test("--check exits 1 on a stale checkout and 0 once written", () => {
   const dir = mkdtempSync(join(tmpdir(), "apply-catalog-"));
   mkdirSync(join(dir, "scripts"));
@@ -67,7 +83,7 @@ test("--check exits 1 on a stale checkout and 0 once written", () => {
   mkdirSync(join(dir, "content/p"), { recursive: true });
   cpSync(join(HERE, "apply-catalog.mjs"), join(dir, "scripts/apply-catalog.mjs"));
   writeFileSync(join(dir, "catalog-facts.json"), JSON.stringify(facts()));
-  writeFileSync(join(dir, "content/billing/plans-and-quotas.mdx"), "{/* catalog:plans-table */}{/* /catalog:plans-table */}\n");
+  writeFileSync(join(dir, "content/billing/plans-and-quotas.mdx"), "{/* catalog:plans-table */}{/* /catalog:plans-table */}\n{/* catalog:coverage */}{/* /catalog:coverage */}\n");
   writeFileSync(join(dir, "content/p.mdx"), "---\ntitle: P\n---\n\nBody\n");
   const run = (...a) => spawnSync("node", ["scripts/apply-catalog.mjs", ...a], { cwd: dir, encoding: "utf8" });
   assert.equal(run("--check").status, 1);
