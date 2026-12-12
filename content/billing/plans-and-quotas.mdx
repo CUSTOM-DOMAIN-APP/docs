@@ -21,7 +21,6 @@ same page. Members, who cannot open Billing, see their counts on **Usage**.
 The figures it returns are the defaults.
 A deployment's operator can change some of them without a release.
 They can change a plan's price (`price_cents`) and its domain allowance (`domains_per_year`, and so `domains_per_month`).
-They can also change its trial (`trial_days`) and whether it blocks at quota (`hard_cap`).
 So read them from `GET /v1/plans` instead of hard coding them.
 `billing.trial_days` is the default plan's trial, and it is `0`: no plan has a free trial.
 
@@ -50,8 +49,6 @@ Each plan includes a number of **domains connected each calendar month**. Three 
 - The month is the UTC calendar month, not your billing date. The allowance does not roll over.
 - A hostname counts once per workspace per month. The apex, each subdomain and a standalone `www` each count one.
 - It counts connections made, not domains currently connected. Removing a domain does not lower the count.
-
-The count is kept in memory, so a hostname connected again after a restart can count a second time. A count can therefore run slightly high, never low.
 
 Past the included number, connections keep working. They are recorded and shown in your usage, and nothing is refused or charged.
 Need more? Move to Scale. Past 1,000 a month, talk to us about Enterprise.
@@ -273,7 +270,7 @@ Core price is configured (so nobody could subscribe), nothing is refused. The ch
 This rule has ended. A new workspace no longer connects any domain before it subscribes, and signing up no longer includes free domains.
 Domains that a workspace connected under the old rule stay connected, because billing never touches a live domain.
 Sandbox is free to test with, and its test connections use CustomDomain™'s own test domains.
-Support can still allow a workspace a set number of domains, from 1 to 50, before it subscribes, for a pilot or a prospect.
+A workspace that has not subscribed cannot connect real domains.
 Creating a live API key or an application needs a plan.
 
 ### The Free plan's retirement
