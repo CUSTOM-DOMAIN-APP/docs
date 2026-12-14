@@ -1,10 +1,10 @@
 /**
- * The site footer under every page: the three approved links (Start free trial, Sign in, Read docs) and the
+ * The site footer under every page: the three approved links (Get started, Sign in, Read docs) and the
  * copyright line. Static, so it renders on the server with no client code. Styles: src/app/brand.css (.cd-footer).
  */
 
 const LINKS = [
-  { label: "Start free trial", href: "https://app.customdomain.ai/signup" },
+  { label: "Get started", href: "https://app.customdomain.ai/signup" },
   { label: "Sign in", href: "https://app.customdomain.ai" },
   { label: "Read docs", href: "https://docs.customdomain.ai/docs" },
 ];

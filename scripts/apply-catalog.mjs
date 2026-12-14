@@ -8,6 +8,9 @@
  *   console-links    the "Open in console" links of a page, one per console screen the catalog gives it (added after the
  *                    page's front matter when the page has none; a link the page already makes by hand is not repeated)
  *   providers-floor, mcp-tools, mcp-tools-word   a count printed inline
+ *   coverage         the coverage table of the plans page: the active provider count always, and the top-level domain and
+ *                    country figures only once catalog-facts.json carries a `coverage` block (written by the product
+ *                    repository's generator after its coverage test passes; never typed here)
  *
  * A marker is {/* catalog:NAME *\/} ... {/* /catalog:NAME *\/} in a page, or <!-- catalog:NAME --> ... <!-- /catalog:NAME --> in
  * a Markdown file. Never edit between them: change the catalog in the product repository, run its generator with
@@ -49,6 +52,40 @@ export function plansTable(facts) {
   return lines.join("\n");
 }
 
+/** A count with thousands separators ("1,435"). */
+const fmt = (n) => Number(n).toLocaleString("en-US");
+
+/**
+ * The coverage table and its notes. Every figure comes from catalog-facts.json: counts.providers (active providers) always,
+ * coverage.tlds.root_zone, coverage.tlds.registrar_lookup and coverage.countries_and_territories.country_code_tlds when the
+ * product repository's generator has written them. A figure that is not in the file is not printed (no row, no note).
+ */
+export function coverageBlock(facts) {
+  const tlds = facts.coverage?.tlds;
+  const countries = facts.coverage?.countries_and_territories;
+  const rows = [];
+  const notes = [];
+  if (tlds && Number.isFinite(tlds.root_zone)) {
+    rows.push(`| Top-level domains | A domain under any of the ${fmt(tlds.root_zone)} delegated top-level domains can be checked |`);
+    notes.push(
+      "The top-level domain figure is the size of the IANA root zone. \"Can be checked\" means the name is accepted, its registrable name is found, and its DNS host is found from its name servers. It does not mean every DNS provider can write records under every top-level domain.",
+    );
+    if (Number.isFinite(tlds.registrar_lookup)) {
+      notes.push(`${fmt(tlds.registrar_lookup)} of them have a registrar lookup server in IANA's list. Connecting does not depend on that lookup.`);
+    }
+  }
+  if (countries && Number.isFinite(countries.country_code_tlds)) {
+    rows.push(`| Countries and territories | ${fmt(countries.country_code_tlds)} |`);
+    notes.push(
+      "Countries and territories are those with a delegated country-code top-level domain, leaving out `.eu` (not a country), `.su` (legacy) and `.gb` (a second code for the United Kingdom, which uses `.uk`). The count includes territories and uninhabited places, so it is larger than the number of sovereign states.",
+    );
+  }
+  rows.push(`| DNS and registrar providers | ${fmt(facts.counts.providers)} active |`);
+  const lines = ["| Coverage | Every plan |", "| --- | --- |", ...rows];
+  if (notes.length) lines.push("", ...notes.flatMap((n, i) => (i ? ["", n] : [n])));
+  return lines.join("\n");
+}
+
 /** The console links a page gets from the catalog, minus routes the page already links by hand. */
 export function consoleLinks(facts, slug, manualRoutes) {
   const entry = facts.console_links.find((e) => e.docs === slug);
@@ -76,11 +113,12 @@ const ROUTES = /<OpenInConsole[^>]*\sto="([^"]+)"/g;
 export function applyBlocks(text, facts, slug) {
   let out = text;
   const isMdx = slug !== null;
-  for (const name of ["plans-table", "providers-floor", "mcp-tools", "mcp-tools-word"]) {
+  for (const name of ["plans-table", "coverage", "providers-floor", "mcp-tools", "mcp-tools-word"]) {
     out = out.replace(BLOCK(name), (whole, _body) => {
       const open = whole.match(new RegExp(`^${OPEN} catalog:${name} ${CLOSE}`))[0];
       const close = whole.match(new RegExp(`${OPEN} /catalog:${name} ${CLOSE}$`))[0];
       if (name === "plans-table") return `${open}\n\n${plansTable(facts)}\n\n${close}`;
+      if (name === "coverage") return `${open}\n\n${coverageBlock(facts)}\n\n${close}`;
       return `${open}${inline(facts, name)}${close}`;
     });
   }
@@ -137,7 +175,7 @@ function main() {
       bad++;
     }
   }
-  const mustHave = [["content/billing/plans-and-quotas.mdx", "plans-table"]];
+  const mustHave = [["content/billing/plans-and-quotas.mdx", "plans-table"], ["content/billing/plans-and-quotas.mdx", "coverage"]];
   for (const [rel, name] of mustHave) {
     const p = join(ROOT, rel);
     if (!existsSync(p) || !BLOCK(name).test(readFileSync(p, "utf8"))) {
