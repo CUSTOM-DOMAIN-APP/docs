@@ -71,11 +71,10 @@ _openapi:
           `dns.hosted_zone_joined`.
 
 
-          A workspace with no subscription yet connects its first ten domains,
-          or the number an operator set, without one (`first_domain_free` and
-          `free_domains` on the billing reads): a retry of the last of them is
-          still replayed with `200`, and the next domain is refused with `402
-          billing_required` until the workspace starts its trial. A domain that
+          A workspace with no plan is refused with `402 billing_required` until
+          it subscribes. An allowance an operator stored (`free_domains` on the
+          billing reads) still connects that many: a retry of the last of them
+          is replayed with `200`, and the next domain is refused. A domain that
           is still waiting for its records can be removed with `DELETE
           /connections/{id}`, which frees its place at once.
 ---

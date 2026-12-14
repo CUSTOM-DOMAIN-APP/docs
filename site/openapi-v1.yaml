@@ -1796,11 +1796,10 @@ paths:
         `dns.hosted_zone_joined`.
 
 
-        A workspace with no subscription yet connects its first ten domains, or
-        the number an operator set, without one (`first_domain_free` and
-        `free_domains` on the billing reads): a retry of the last of them is
-        still replayed with `200`, and the next domain is refused with
-        `402 billing_required` until the workspace starts its trial. A domain
+        A workspace with no plan is refused with `402 billing_required` until
+        it subscribes. An allowance an operator stored (`free_domains` on the
+        billing reads) still connects that many: a retry of the last of them is
+        replayed with `200`, and the next domain is refused. A domain
         that is still waiting for its records can be removed with
         `DELETE /connections/{id}`, which frees its place at once.
       security:
@@ -1828,7 +1827,7 @@ paths:
                     (Power). Validated on the way in: it must be an absolute
                     `https` URL with a public host; private, loopback and
                     cloud-metadata targets are rejected with a `400`. Power is
-                    part of the Growth plan and up: on a plan without it the
+                    part of the Scale plan and up: on a plan without it the
                     create is refused with `402 plan_upgrade_required` and
                     nothing is stored. Omit to leave the edge on its own router.
                 www_redirect: { type: boolean, default: false, description: Serve an apex↔www redirect for this connection. }
@@ -4044,6 +4043,11 @@ paths:
         rechecked or revived, and a connection that names none is the token's as
         before. An API key, an app-scoped token and a delegated agent token are
         not limited by it.
+
+
+        Reviving a `failed` connection is behind the same billing gate as
+        creating one: a workspace with no active plan answers `402`
+        `billing_required` and the connection stays `failed`.
       security:
         - widgetJWT: []
         - apiKey: []
@@ -4056,6 +4060,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RecheckResult' }
         '401': { $ref: '#/components/responses/Error' }
+        '402': { $ref: '#/components/responses/BillingRequired' }
         '403':
           description: >-
             `token_wrong_end_user` (a widget token: the connection names another
@@ -8175,15 +8180,16 @@ paths:
       summary: Public plan catalog (plus billing {configured, mode})
       tags: [Billing]
       description: >-
-        The public plan catalog: `starter` ($10 a month, 10 new domains in any
-        12 months, the default for a new workspace, 14 day trial), `startup`, `growth`, and the contact-sales
-        `premium` and `enterprise`. The retired `free` plan is not listed; a
-        workspace created before it was retired keeps it until it subscribes.
-        The figures above are the defaults: an operator can change a plan's
-        `price_cents`, `domains_per_year` (and so `domains_per_month` and `quota`),
-        `trial_days` and `hard_cap` without a release, so read them from this
-        response rather than hard coding them. `billing.trial_days` is the
-        default plan's trial.
+        The public plan catalog: `core` (the default for a new workspace, no free trial),
+        `scale` (no free trial) and the contact-sales `enterprise`, which carries no
+        `domains_per_year`, `domains_per_month`, `quota` or `quota_window_months` (its
+        allowance is agreed in the contract). The retired `free`, `starter`, `startup`
+        and `growth` plans and the hidden `premium` are not listed; a workspace that has
+        one keeps it exactly as it is. Read each plan's price and allowance from this
+        response (`price_cents`, `domains_per_year`, `domains_per_month`, `quota`)
+        rather than hard coding them: an operator can change `price_cents`,
+        `domains_per_year` (and so `domains_per_month` and `quota`), `trial_days` and
+        `hard_cap` without a release. `billing.trial_days` is the default plan's trial (0).
       security: []
       responses:
         '200':
@@ -8234,11 +8240,11 @@ paths:
         Starts a subscription Checkout for the caller's workspace. Requires
         `billing:manage` (owners and admins); a widget token is refused. The
         session collects the card up front, and carries the customer's
-        `promotion_code` as its discount when one is sent (below). A new
-        workspace's first subscription starts with a 14 day trial; a workspace
-        inside its grace period (the retired Free plan) gets a trial that ends
-        when its grace ends, so subscribing early never costs a day; anyone else
-        is charged today. A workspace that already has a running subscription
+        `promotion_code` as its discount when one is sent (below). There is no
+        free trial: the plans sold have `trial_days` 0, so the first charge is
+        today for every workspace, including one inside its grace period (the
+        retired Free plan). A subscription that began on a retired plan before
+        2026-12 may still be in its own trial. A workspace that already has a running subscription
         gets `409` (change the plan with `/billing/change-plan` instead).
         Nothing is granted until the billing provider confirms the checkout.
 
@@ -8253,10 +8259,10 @@ paths:
         the billing provider is asked for a session, and only CustomDomain™'s own codes are
         taken (made through the operator console, or limited to this
         deployment's products), because a billing account can be shared
-        with other products. A code that is not CustomDomain™'s, does not exist
-        or is no longer active is a `404`, the same for all three, and no
-        session is created; a CustomDomain code that the billing provider will not give this
-        order (a first order only code, a minimum amount) is a `400`. The code
+        with other products. A code that is not CustomDomain™'s, does not exist,
+        is no longer active, or cannot be used for this order is a `404`, the same
+        for all four, and no session is created. A workspace that tries too many
+        codes in an hour is answered `429` `rate_limited` with `Retry-After`. The code
         becomes the session's one discount, and the provider's own code field on its
         checkout page is never switched on, so a code of another product cannot
         be typed there either. A Checkout Session cannot be given a discount
@@ -8300,7 +8306,7 @@ paths:
                 cancel_url: { type: string, format: uri }
                 return_url: { type: string, format: uri, description: 'Selects embedded Checkout, or the elements checkout with ui_mode elements.' }
                 ui_mode: { type: string, enum: [embedded, elements], description: 'How the session is shown. Leave it out (or send null or an empty string) for the embedded checkout when `return_url` is set and the hosted redirect when only `success_url` and `cancel_url` are. `elements` requires `return_url`. Never send `hosted`: it is only an answer.' }
-                promotion_code: { type: string, maxLength: 64, description: 'A promotion code as a customer types it (never a `promo_` id). Taken only when it is one of CustomDomain''s own, and then the session''s one discount. Not found, not CustomDomain''s, or no longer active is a `404`.' }
+                promotion_code: { type: string, maxLength: 64, description: 'A promotion code as a customer types it (never a `promo_` id). Taken only when it is one of CustomDomain''s own, and then the session''s one discount. Not found, not CustomDomain''s, no longer active, or not usable for this order is a `404`.' }
       responses:
         '200':
           description: Checkout session
@@ -8319,8 +8325,9 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
-        '404': { description: 'The `promotion_code` does not exist, is no longer active, or is not one of CustomDomain''s own.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { description: 'The `promotion_code` does not exist, is no longer active, cannot be used for this order, or is not one of CustomDomain''s own.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
   /billing/portal:
     post:
@@ -9522,8 +9529,9 @@ paths:
         `promotion_code` on `POST /billing/checkout`). A code is accepted only when it belongs to this
         deployment, because a billing account can be shared with other products:
         it was created through the operator console, or its coupon is limited
-        to this deployment's products. An unknown, inactive or foreign
-        code is a `404`. Requires `billing:manage`.
+        to this deployment's products. An unknown, inactive, foreign or unusable
+        code is a `404`. Too many tries in an hour is a `429` `rate_limited`
+        with `Retry-After`. Requires `billing:manage`.
       security:
         - apiKey: []
       requestBody:
@@ -9545,6 +9553,7 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
   # ---------------------------------------------------------------- Enterprise
@@ -10260,7 +10269,7 @@ paths:
       tags: [Applications]
       description: >-
         `mode: edge` (the default) points customer domains at the platform edge,
-        which proxies their traffic to your origin (Power, Growth plan and up,
+        which proxies their traffic to your origin (Power, Scale plan and up,
         once a default origin is set; without one the edge answers 421). `mode: custom` points them at your
         own infrastructure: subdomains get a CNAME to `cname_target`; a root
         domain gets an ALIAS, ANAME or flattened CNAME to it on providers that
@@ -10456,10 +10465,10 @@ paths:
         `already`.
 
 
-        A workspace with no subscription yet connects its first ten domains, or
-        the number an operator set, without one; the rest of a list are
-        reported `failed` with the reason, one by one, until it starts its
-        trial.
+        A workspace with no plan has every domain of a list reported `failed`
+        with the reason (`402 billing_required` on a single create) until it
+        subscribes. An allowance an operator stored (`free_domains`) still
+        connects that many.
 
 
         Accepts an optional `Idempotency-Key`. A replay of the same key and the
@@ -13257,18 +13266,18 @@ components:
       description: >-
         Refused because of the workspace's billing. `billing_required`: the
         workspace has no active or trialing subscription (a new workspace that
-        has not started its trial, a Free workspace past its grace period, a
+        has not subscribed, a Free workspace past its grace period, a
         comp that ended, or a subscription the billing provider marked unpaid or canceled). It
         stops a new connection, the start of a domain purchase and the first live
         credential (an application, an API key or a rotated client secret).
         Domains already connected keep working, and an owner or admin sets up
-        billing in the console; `details` says where. A new workspace's first
-        domain is the exception: while it has fewer pending, propagating or live
-        connections than its free domains (ten, unless an operator set another number:
-        `free_domains`), a connect and the start of a purchase go through
-        (`first_domain_free`), and the next one is refused with a `title` saying
-        a card is needed to connect more domains. Credentials still need the
-        trial. `quota_exceeded`
+        billing in the console; `details` says where. An allowance an operator
+        stored (`free_domains`) is the exception: while the workspace has fewer
+        pending, propagating or live connections than it, a connect and the
+        start of a purchase go through (`first_domain_free`), and the next one
+        is refused with a `title` saying a subscription is needed to connect
+        more domains. Credentials still need a
+        subscription. `quota_exceeded`
         (connections only): a plan that is refused past its quota (Starter, and
         the retired Free) is at it and the deployment enforces quotas.
         `connections_unavailable`: what a connect-scoped widget token, the
@@ -13777,8 +13786,8 @@ components:
       enum: [owner, admin, member, viewer]
     PlanId:
       type: string
-      description: '`free` is retired: legacy workspaces still carry it until they subscribe, and it cannot be bought or assigned.'
-      enum: [starter, startup, growth, premium, enterprise, free]
+      description: '`core` and `scale` are the plans sold. `starter`, `startup` and `growth` are no longer sold: a workspace that holds one keeps it exactly as it is. `premium` is hidden. `free` is retired: legacy workspaces still carry it until they subscribe, and it cannot be bought or assigned.'
+      enum: [core, scale, starter, startup, growth, premium, enterprise, free]
     Entitlements:
       type: object
       description: The features the plan includes.
@@ -13798,17 +13807,17 @@ components:
         name: { type: string }
         price_cents: { type: integer, description: Monthly price in US cents; 0 when not public. }
         public_price: { type: boolean }
-        domains_per_year: { type: integer, description: The marketed annual allowance. }
-        domains_per_month: { type: integer, description: '`domains_per_year` ceiling-divided by 12 (0 = unlimited). It is the enforced allowance only when `quota_window_months` is 1; read `quota` for the enforced number.' }
-        quota: { type: integer, description: 'The enforced allowance: new domains counted over `quota_window_months` calendar months ending with the current one. `starter` is 10 over 12 months; the other plans are their monthly share over 1. 0 = unlimited.' }
-        quota_window_months: { type: integer, description: 'How many calendar months `quota` counts over, ending with the current one: 12 on `starter` (and the retired `free`), 1 on every other plan.' }
+        domains_per_year: { type: integer, description: The marketed annual allowance. Absent for a plan with no public price (`enterprise`). }
+        domains_per_month: { type: integer, description: '`domains_per_year` ceiling-divided by 12 (0 = unlimited). It is the enforced allowance only when `quota_window_months` is 1; read `quota` for the enforced number. Absent for a plan with no public price (`enterprise`).' }
+        quota: { type: integer, description: 'The enforced allowance: new domains counted over `quota_window_months` calendar months ending with the current one. `starter` is 10 over 12 months; the other plans are their monthly share over 1 (100 on `core`, 1,000 on `scale`). 0 = unlimited. Absent for a plan with no public price (`enterprise`).' }
+        quota_window_months: { type: integer, description: 'How many calendar months `quota` counts over, ending with the current one: 12 on `starter` (and the retired `free`), 1 on every other plan. Absent for a plan with no public price (`enterprise`).' }
         metered: { type: boolean }
         overage_increment: { type: integer }
         motion: { type: string, enum: [self_serve, contact_sales] }
         entitlements: { $ref: '#/components/schemas/Entitlements' }
-        hard_cap: { type: boolean, description: 'Connections past `quota` are refused (`starter`) rather than recorded as overage.' }
-        trial_days: { type: integer, description: The trial a new workspace's first subscription to this plan starts with (0 for contact sales). }
-        default: { type: boolean, description: The plan preselected for a new workspace (`starter`). }
+        hard_cap: { type: boolean, description: 'Connections past `quota` are refused (the retired `starter`) rather than recorded as overage. False on `core` and `scale`: past the allowance a connection is recorded and never refused or billed.' }
+        trial_days: { type: integer, description: The trial a new workspace's first subscription to this plan starts with (0 on every plan sold). }
+        default: { type: boolean, description: The plan preselected for a new workspace (`core`). }
     BillingState:
       type: string
       description: >-
@@ -13839,7 +13848,7 @@ components:
             Owners and admins only, and present only when true: this is a new
             workspace on the first domain free rule. Its first domain connects
             without a subscription, so `restricted` is false until that domain
-            is connected and true after, and the next one needs the trial.
+            is connected and true after, and the next one needs a subscription.
             Credentials (an API key, an application) always need it.
         free_domains:
           type: integer
@@ -14006,7 +14015,8 @@ components:
         mode: { type: string }
         trial_days: { type: integer }
         generated_at: { type: string, format: date-time }
-        starter_price_on: { type: boolean }
+        default_price_on: { type: boolean, description: Whether the default plan (`core`) has a Stripe price configured. }
+        starter_price_on: { type: boolean, description: 'The old name of `default_price_on`, kept for one release.' }
     AdminBillingTenant:
       type: object
       required: [tenant_id, name, owner_email, plan_id, plan_name, price_cents, status, trial_ends_at, grace_ends_at,
@@ -17258,7 +17268,7 @@ components:
         belongs to (never a query parameter). `org`, `period`, `used` and `mode`
         are always present; the plan block below it is present whenever the org
         resolves to a billing record, which is every legitimate tenant (a new
-        workspace starts on `starter`). `status`, `has_billing_account` and
+        workspace starts on `core`). `status`, `has_billing_account` and
         `billing_state` are billing data: they are sent only to a credential
         holding `billing:manage` (owners and admins, and a workspace's own
         non-member API key), never to a member's or viewer's key or a widget
@@ -17273,7 +17283,7 @@ components:
           enum: ['test', 'live', '']
           description: The billing mode the control plane is running against; empty when billing is unconfigured.
         plan: { $ref: '#/components/schemas/PlanId' }
-        plan_name: { type: string, description: 'The plan''s display name, e.g. `Growth`.' }
+        plan_name: { type: string, description: 'The plan''s display name, e.g. `Scale`.' }
         quota:
           type: integer
           description: >-
