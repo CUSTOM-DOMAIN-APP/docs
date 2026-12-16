@@ -47,6 +47,11 @@ export const CONSOLE_PATHS = [
   "/app/settings",
   "/app/settings/sso",
   "/app/settings/audit",
+  "/app/api",
+  "/app/sandbox",
+  "/app/webhooks",
+  "/app/keys?tab=agents",
+  "/app/settings?tab=notifications",
 ] as const;
 
 export type ConsolePath = (typeof CONSOLE_PATHS)[number];
