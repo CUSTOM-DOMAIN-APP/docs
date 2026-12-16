@@ -8,10 +8,12 @@ metaDescription: "The Core, Scale and Enterprise plans and what each includes, h
 
 ## In the console [#in-the-console]
 
-**Billing** is one page. It shows your plan and this month's usage, the card on
-file and your latest five invoices. Choose **Change plan** to switch, or
-**Invoices** for the full list. A workspace with no plan sees the plans on the
-same page. Members, who cannot open Billing, see their counts on **Usage**.
+**Billing** is one page with four rows: **Plan**, **Payment method**, **Invoices**
+and **Usage**. Choose **Change** on **Plan** to switch. **Add** or **Update** on
+**Payment method** opens a sheet on the page, with the card form inside it, so
+you never leave the console. **View** on **Invoices** opens the full list. A
+workspace with no plan is offered the plans on the same page. Members, who cannot
+open Billing, see their counts on **Usage**.
 
 <OpenInConsole to="/app/billing" label="Open Billing in console" />
 
@@ -109,9 +111,9 @@ Countries and territories are those with a delegated country-code top-level doma
 | [Install](/docs/widget-sdk/installation-and-embed) | Yes | Yes | Yes |
 | [Widget tokens](/docs/authentication/widget-tokens) | Yes | Yes | Yes |
 | [Sandbox](/docs/build/sandbox) | Yes | Yes | Yes |
-| [API](/docs/build/api) | Yes | Yes | Yes |
+| [Routing](/docs/build/api) | Yes | Yes | Yes |
 | [Webhooks](/docs/webhooks/overview) | Yes | Yes | Yes |
-| [AI tools](/docs/mcp/overview) | Yes | Yes | Yes |
+| [Coding agents](/docs/mcp/overview) | Yes | Yes | Yes |
 | [Auto-install](/docs/quickstart/terminal) | Yes | Yes | Yes |
 | **Design** |  |  |  |
 | [Branding](/docs/design/branding) | Yes | Yes | Yes |
@@ -126,14 +128,14 @@ Countries and territories are those with a delegated country-code top-level doma
 | **Analytics** |  |  |  |
 | [Connections](/docs/concepts/connections) | Yes | Yes | Yes |
 | [Domains](/docs/analytics/domains) | Yes | Yes | Yes |
-| [Funnel](/docs/analytics/funnel) | Yes | Yes | Yes |
+| [Diagnose](/docs/analytics/funnel) | Yes | Yes | Yes |
 | [Traffic](/docs/analytics/traffic) | No | Yes | Yes |
 | [Notifications](/docs/guides/notifications) | Yes | Yes | Yes |
 | **Workspace** |  |  |  |
 | [Applications](/docs/concepts/applications) | Yes | Yes | Yes |
 | [Team and roles](/docs/guides/team-and-roles) | Yes | Yes | Yes |
 | [Billing and usage](/docs/billing/plans-and-quotas) | Yes | Yes | Yes |
-| [API access](/docs/workspace/api-access) | Yes | Yes | Yes |
+| [Workspace keys](/docs/workspace/api-access) | Yes | Yes | Yes |
 
 {/* /catalog:plans-table */}
 
@@ -225,7 +227,10 @@ Credentials that already exist keep working.
   `POST /v1/billing/change-plan`; Stripe prorates the difference. On a trial
   that began under an earlier plan, the new price applies from the trial's end.
   Core and Scale are the plans you can switch to.
-- **Card updates and cancellation** happen in the Stripe Billing Portal
+- **Card updates** happen in the console: **Billing** has four rows, **Plan**, **Payment method**, **Invoices** and **Usage**.
+  **Add** or **Update** on **Payment method** opens a sheet on the page, in the console's own look, with Stripe's card form inside it.
+  The card is saved when you press the button, and the page says **Card saved**.
+  **Cancellation** happens in the Stripe Billing Portal
   (`POST /v1/billing/portal`, with `flow: "payment_method_update"` or
   `"subscription_cancel"` to open straight at that task).
 
@@ -302,7 +307,7 @@ A workspace that was on Free keeps its 10 domains a year while it moves:
 ### Payment failures
 
 A failed payment moves the subscription to `past_due`.
-Owners and admins get an email with a link to update the card in the Billing Portal, and a banner.
+Owners and admins get an email with a link that opens the card sheet in the console, and a banner.
 Stripe retries on its own schedule, and nothing is refused during the retries.
 If every retry fails, the Stripe account's setting decides what happens next ("if all retries for a payment fail").
 **Cancel the subscription** and **mark it unpaid** both end in new connections being refused.
@@ -345,7 +350,7 @@ Owners and admins of the workspace get these, each exactly once:
 | --- | --- |
 | Trial started | A trial begins (Checkout completed). Only a trial that began under an earlier plan; Core and Scale have none. |
 | Trial ending | 3 days before the first charge of such a trial. |
-| Payment failed | A charge fails; links to the card update in the Billing Portal. |
+| Payment failed | A charge fails; links to the card update in the console. |
 | Free plan ending | The grace starts, and again with 7, 3 and 1 days left. |
 | New connections paused | The workspace becomes restricted (grace or comp ended, or unpaid after retries). |
 | Subscription active again | A restricted or past due workspace is back in good standing. |
