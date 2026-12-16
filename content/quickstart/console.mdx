@@ -219,7 +219,7 @@ The list itself opens on **All**.
 | **Keys** | Server-side API keys: the workspace's default key at the top, then every application's keys, each named with its application when you have more than one, and **Create key** for more. A Webhooks tab (only an admin or an owner can add or remove an endpoint) and a Guides tab for the first request and the SDK. |
 | **Hosting** | Each application's domains go through the edge to your site (**Edge serving**, on the Scale plan) or straight to your own servers. |
 | **Connected accounts** | The DNS provider keys and the sign ins we keep so your domains can be changed for you, including the API keys a secure sign-in made (**Made at sign in**). The ones that need you come first, each row says how its key was made and what it can do, and your customers' keys are one row with [their own page](#customers-keys). **Connect an account** adds one in [three steps](#add-an-account). |
-| **Settings** | Account, Security, Notifications and Privacy, and the optional features. **Notifications** holds your own switches (push on this device, and the bell and push switch for each kind of alert) with **What we send** under them: one line per kind of email, and a closed row listing every email, who gets it and how to stop it (see [Email](/docs/guides/notifications#email)). **General** shows the workspace's name (**Rename** changes it and no application's), its **Workspace ID** and **Default application ID** for support, the workspace, your role and the plan, and the console's version with the time it was built (for example "Nov 2, 2026, 14:05 UTC"). **Team**, **Billing**, **Usage** and **Applications** open under it. |
+| **Settings** | Account, Security, Notifications and Privacy, and the optional features. **Notifications** holds your own switches (push on this device, and a switch for each kind of alert) with **What we send** under them: one line per kind of email, and a closed row listing every email, who gets it and how to stop it (see [Email](/docs/guides/notifications#email)). **General** shows the workspace's name (**Rename** changes it and no application's), its **Workspace ID** and **Default application ID** for support, the workspace, your role and the plan, and the console's version with the time it was built (for example "Nov 2, 2026, 14:05 UTC"). **Team**, **Billing**, **Usage** and **Applications** open under it. |
 | **Activity**, **Monitor**, **MCP server**, **Agents** | Optional pages, off until you switch them on under **Settings → Features**. **Activity** is the workspace's timeline: domain changes, webhook deliveries and account events. |
 
 Every page opens with one line on what it is for.
@@ -236,7 +236,8 @@ That card is gone.
 A workspace that had picked Classic now sees the same menu as everyone else.
 
 The menu is grouped by what you are doing.
-At the top are the workspace, the application picker (from two applications), search and the main button.
+At the top are the workspace, the application picker (from two applications) and the main button.
+There is no search box, command palette or notification bell: on a computer, each page starts with its own title.
 Then come **Overview**, **Widget**, **Domains**, **Connected accounts**, **Activity** and **Analytics**.
 An **Integrate** group holds **API keys & webhooks** and **Hosting**, followed by **Settings**.
 **MCP & agents** appears when you have switched it on.
@@ -244,7 +245,7 @@ Docs, Help and your account menu sit at the bottom.
 The account menu holds Profile, Security, Notification settings, Privacy, the theme and Sign out.
 Related pages share one tab bar.
 **Settings** has General, Team & roles, Applications, Billing & usage, Notifications and Features.
-**Activity** has Inbox, History and DNS checks.
+**Activity** has History and DNS checks.
 On a phone, a top bar and a bar along the bottom of the screen carry the same places.
 The order follows who your domains are for (below), and no page is hidden.
 
@@ -342,23 +343,10 @@ The source tabs narrow the list from there.
 The first-run tour follows the same layout.
 A workspace that has not said who its domains are for gets the console as it has always been.
 
-A domain **needs attention** in a few cases.
-Its setup failed or stopped making progress.
-Its records were changed at the provider.
-Or it is still being set up 48 hours after it was added.
+Each domain has one status: **Live**, **In progress** or **Stopped** (see [Domain statuses](/docs/connect-flow/domain-statuses)).
+A domain is **Stopped** when its setup failed or stopped making progress, or its records were changed at the provider.
 Setup has no deadline, so a domain still waiting keeps being checked.
-It is listed so that somebody looks.
-A live domain needs attention too in four cases.
-Its certificate is failing or about to expire.
-A change to its records was left for you to fix.
-Its provider stopped accepting our access.
-Or it is **live, but has nothing to serve**: it points at our edge, no app address is set, and its visitors see an error page.
-The console uses this one rule everywhere.
-It drives the **Needs attention** count and card on **Overview**.
-The card shows in every mode when a domain needs attention, and each row says why.
-Examples are "Not finished, 6 days" or "HTTPS certificate: The certificate expired."
-The same rule drives the **Needs attention** filter, the **Needs attention first** order on **Domains**, and the counts per client.
-A live domain that needs attention is under both **Live** and **Needs attention**.
+The domains belong to your customers, so **Overview** and **Domains** state these as plain facts, with no alert and no separate count.
 
 Change it any time under **Settings → What this workspace is for**.
 The three answers there are **My product's users**, **My clients** and **A domain of my own**.
@@ -366,9 +354,8 @@ Owners and admins can change it.
 It changes the console for everyone in the workspace, and everyone else sees it read only.
 A teammate you invite sees the same console you do, whatever they answer in the welcome.
 
-The **bell** at the top right holds your latest notifications: a domain going
-live, a domain that needs attention, a failed payment, and more. Turn on push
-under **Settings → Notifications** to get them on your phone or computer too. See
+Turn on push under **Settings → Account** to get notifications, such as a failed
+payment, on your phone or computer. See
 [Notifications](/docs/guides/notifications).
 
 ### Applications
@@ -890,8 +877,7 @@ On **Domains**, a workspace for clients says **client** where the others say
 
 - **Client** narrows the list to one client's domains, or to those with no
   client.
-- **Order** shows newest first (the default), oldest first, domain, client, or
-  what needs attention first.
+- **Order** shows newest first (the default), oldest first, domain or client.
 - **Export CSV** saves exactly the rows shown, in the order shown.
   Each row has the domain, status, client, DNS host, when and where it was added, the application, and what is left to do.
   It opens in a spreadsheet.
@@ -968,7 +954,7 @@ A row does not say a name twice.
 The client name you typed here shows only where **Added by** has no name of its own.
 The list opens on **All**, and nothing sits above it but the filters.
 On a phone, the status, application and sort filters and **Export CSV** wait behind **Filters**.
-What needs someone is under the **Needs attention** filter, which shows how many domains it holds.
+The **Status** filter narrows the list to **Live**, **In progress** or **Stopped**.
 Domains added before sources were recorded (September 2026) say nothing, and are listed under **All** only.
 
 The API returns the same fact as `created_via` on every connection
