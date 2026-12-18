@@ -266,6 +266,9 @@ Additional conditional fields ride connection events:
   on the endpoint. Resume it with `POST /v1/webhooks/{id}/resume` when your
   receiver is ready; the waiting events are then sent.
 
+Endpoints should be **idempotent**: the same event can arrive more than once on
+retry. Deduplicate on the envelope `id`, or on `domain` + `type`.
+
 ## Rotate the signing secret [#rotate-the-signing-secret]
 
 To replace an endpoint's secret without missing a delivery, rotate it with
@@ -288,8 +291,5 @@ rotate a secret.
 Rotation is being switched on workspace by workspace. Until it is on for yours,
 the route answers `404`: register a new endpoint, move your receiver to its
 secret, then delete the old endpoint.
-
-Endpoints should be **idempotent**: the same event can arrive more than once on
-retry. Deduplicate on the envelope `id`, or on `domain` + `type`.
 
 Next: [verify signatures](/docs/webhooks/verifying-signatures).
