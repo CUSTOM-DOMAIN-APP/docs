@@ -48,6 +48,38 @@ function verify(rawBody, tsHeader, sigHeader, secrets, toleranceSec = 300) {
 Compute the HMAC over the exact bytes received (don't re-serialize the JSON) and
 prepend `${timestamp}.` before hashing. The comparison must be constant-time.
 
+## Verify with the Node SDK [#verify-with-the-node-sdk]
+
+`customdomain-js` 0.7.0 and later ship the check above as one call, from a Node
+only entry point (the browser bundles never load it):
+
+```js
+import express from "express";
+import { verifyWebhook, WebhookVerificationError } from "customdomain-js/webhooks";
+
+app.post("/webhooks/cd", express.raw({ type: "application/json" }), (req, res) => {
+  try {
+    const { eventId } = verifyWebhook({
+      secret: process.env.WEBHOOK_SECRET, // or [newSecret, oldSecret] while you rotate
+      headers: req.headers,
+      body: req.body, // the raw bytes, not a parsed object
+    });
+    // Skip an eventId you have already handled, then JSON.parse(req.body).
+    res.sendStatus(204);
+  } catch (err) {
+    if (err instanceof WebhookVerificationError) return res.sendStatus(400); // err.code says why
+    throw err;
+  }
+});
+```
+
+It compares in constant time, refuses a timestamp more than 300 seconds away
+(`toleranceSeconds` changes that), splits a header with
+[several signatures](#several-signatures-in-one-header), and reads the
+[legacy header names](#legacy-header-names) too. `secretIndex` in the result
+says which secret matched, and `WebhookVerificationError.code` says why a
+delivery was refused.
+
 ## Several signatures in one header [#several-signatures-in-one-header]
 
 While a [secret rotation](/docs/webhooks/overview#rotate-the-signing-secret)'s
