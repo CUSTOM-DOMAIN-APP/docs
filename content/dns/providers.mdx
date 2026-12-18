@@ -1,7 +1,7 @@
 ---
 title: Domain providers
 icon: Plug
-metaTitle: How CustomDomain chooses a connection path
+metaTitle: "How CustomDomain™ chooses a connection path"
 description: "How we choose the way to connect each domain."
 metaDescription: "How CustomDomain™ picks the way in for each domain: provider sign-in, one-click setup, secure sign-in, an API key, records added by hand or DNS hosting."
 ---
@@ -46,7 +46,7 @@ and names most of them from the domain's nameservers. Knowing a provider is not
 the same as writing its records. Most registrars give no third party a way to
 change DNS. For them, the way in is adding the records with that provider's own
 steps, or a secure sign-in where one is offered. The tables below show what the
-hosted service offers as of 2026-10-09. The live list, with each provider's way
+hosted service offers as of 2026-12-18. The live list, with each provider's way
 in, is at `GET /v1/providers/census`. The adapters are a separate list at `GET
 /v1/providers`. Every adapter belongs to a provider the census lists.
 
@@ -141,6 +141,7 @@ setup](/docs/dns/provider-setup) for every provider's steps.
 | Namecheap | API key (and your username) | Only accounts with 20 or more domains, a $50 balance, or $50 spent in the last 2 years; whitelist `100.48.24.176`. Not for domains on Namecheap hosting DNS. Secure sign-in turns the API on for you, where it is offered. |
 | Amazon Route 53 | IAM access key (plus the session token for temporary `ASIA` keys) | The access role above is the recommended alternative. |
 | Alibaba Cloud DNS | RAM AccessKey ID and secret (plus an STS security token for temporary credentials) | The domain must already be a zone in Alibaba Cloud DNS. |
+| Amazon Lightsail DNS | IAM access key allowed the Lightsail domain calls (plus the session token for temporary `ASIA` keys) | The domain must be a DNS zone in Lightsail, which is separate from Route 53. You choose it yourself: its zones use the same name servers as Route 53. See [Amazon Lightsail DNS](/docs/providers/lightsail). |
 | 101domain | API key with the DNS read and DNS write scopes | Only the account's primary user can make one. The domain must use 101domain's nameservers. |
 | ALL-INKL.COM | KAS login and password (plus the one-time code with two-factor login) | Used once and never stored. |
 | Arsys | Hosting domain and DNS API password | Activate the DNS API in the Panel de Control. Used once and never stored. |
@@ -192,11 +193,14 @@ setup](/docs/dns/provider-setup) for every provider's steps.
 | Openprovider | API token from `/v1beta/auth/login` | API access must be enabled for the user; tokens last 48 hours, so they are used once. |
 | OVHcloud | Application key, application secret and consumer key (Europe, Canada or United States) | Grant access at OVHcloud works only where a deployment has registered OVHcloud applications; the hosted service has not. |
 | Plesk hosts | Plesk username, password and server hostname | For hosts that run Plesk; we connect on port 8443 (or 443 when you add `:443` after the hostname). The server must be reachable from `100.48.24.176` and serve a trusted certificate. Used once and never stored. You choose it yourself, since nothing detects Plesk from nameservers. |
+| Poweradmin (your own) | API key and the address of your Poweradmin | Poweradmin 4.x with its API switched on, on a public address over HTTPS with a trusted certificate. See [Poweradmin](/docs/providers/poweradmin). |
 | Porkbun | API key and secret key | Turn on API Access for the domain. Or approve access at Porkbun. |
+| RFC 2136 DNS server (your own) | TSIG key name, algorithm and secret, and the server address | The server must accept signed dynamic updates for the zone and allow the key to transfer it, on a public address over TCP. See [Your own DNS server](/docs/providers/rfc2136). |
 | Scaleway | Secret key of an IAM API key | Needs the permission set `DomainsDNSFullAccess` on the Project that holds the domain. |
 | Simply.com | API key and account number | |
 | Spaceship | API key and secret with the DNS record scopes | |
 | Subreg.cz | Subreg login and password | Used once and never stored. Allow `100.48.24.176` if Subreg refuses the address. |
+| Technitium DNS Server (your own) | API token and the address of the server's HTTPS web service | On a public address with a trusted certificate. See [Technitium DNS Server](/docs/providers/technitium). |
 | Tencent Cloud DNSPod | Tencent Cloud API key (SecretId and SecretKey), ideally from a CAM sub-user allowed only the DNSPod record actions | Choose the China or International site the account is on. Records are written on the Default line; other lines are left alone. |
 | TransIP | Access token | Switch off the token's whitelisted IP option, or whitelist `100.48.24.176`. |
 | united-domains | DNS API key | Needs the DNS API add-on. |
@@ -212,11 +216,14 @@ setup](/docs/dns/provider-setup) for every provider's steps.
 CustomDomain™ reaches your provider from `100.48.24.176`. If a provider limits API access to a list of addresses, add it there. The address can change, and we give advance notice before it does.
 {/* egress:end */}
 
-Plesk, DirectAdmin and Exoscale are chosen by the customer. Nothing detects them
+Plesk, DirectAdmin, Exoscale, Amazon Lightsail DNS, Poweradmin, Technitium DNS
+Server and RFC 2136 servers are chosen by the customer. Nothing detects them
 from a domain's nameservers. Plesk and DirectAdmin run on a hosting company's
 own servers, which carry that company's nameservers, the same as cPanel hosts.
 An Exoscale DNS zone uses DNSimple's nameservers, so a domain there is detected
-as DNSimple.
+as DNSimple. A Lightsail DNS zone uses the same name servers as Route 53.
+Poweradmin, Technitium DNS Server and RFC 2136 servers run on the customer's own
+machine, so that machine must answer on a public address.
 
 The census also lists PowerDNS as an API key provider. PowerDNS is software
 people run on their own servers. The hosted service has no way to be told where
@@ -273,6 +280,7 @@ yourself:
 | `inwx` | `username:password` (the password may contain colons) |
 | `ionos`, `uniteddomains` | `publicPrefix.secret` (one key, prefix and secret joined by a dot) |
 | `loopia` | `apiUser:apiPassword` (the API user ends in `@loopiaapi`; the password may contain colons) |
+| `lightsail` | `accessKeyId:secretAccessKey`, plus `:sessionToken` for temporary keys |
 | `luadns` | `email:apiKey` |
 | `metaname` | `accountRef:apiKey` (split on the first colon, so the key may contain colons) |
 | `moniker` | `apiKey:password` |
@@ -283,8 +291,11 @@ yourself:
 | `ovh` | `appKey:appSecret:consumerKey`, prefixed with `ca:` or `us:` outside Europe |
 | `plesk` | `login:password:host` (the password may contain colons; the host may carry a port, 8443 or 443) |
 | `porkbun` | `apiKey:secretApiKey` |
+| `poweradmin` | `apiKey:host` (the host may carry a port and a folder) |
+| `rfc2136` | `keyName:algorithm:secret@host`, plus `:port` when it is not 53 |
 | `simply` | `accountNumber:apiKey` |
 | `subreg` | `login:password` (an admin account uses `ADMIN#LOGIN`; the password may contain colons) |
+| `technitium` | `token:host` (port 53443 when left out) |
 | `webnamesca` | `apiUser:apiKey` (split on the first colon, so the key may contain colons) |
 | `websupport` | `apiKey:secret` (split on the first colon, so the secret may contain colons) |
 | `wedos` | `login:wapiPassword` |

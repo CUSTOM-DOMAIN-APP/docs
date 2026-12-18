@@ -2,7 +2,7 @@
  * The docs page route (/docs/...): renders one Fumadocs page from the content source with its Markdown copy and
  * GitHub links, TechArticle and breadcrumb JSON-LD, and its metadata and social card. Every page in the source is
  * generated at build; an unknown slug returns a 404. Machine fields (title, description, social tags, alt text and
- * schema.org names) carry no ™ (D-2, lib/machine-text.ts). The visible title and description keep it. The title is
+ * schema.org names) carry the same CustomDomain™ text as the page (lib/machine-text.ts). The title is
  * set in Geist through the cd-docs-title class and the description in the kit's lede through cd-docs-lede
  * (src/app/brand.css). The table of contents is Fumadocs' rail style (clerk).
  */
@@ -154,7 +154,7 @@ export async function generateMetadata({
     },
     openGraph: {
       type: "article",
-      siteName: "CustomDomain docs",
+      siteName: "CustomDomain™ docs",
       title,
       description,
       url: canonical,
