@@ -26,7 +26,7 @@ export const docs = defineDocs({
   dir: "../content",
   docs: {
     // `metaTitle` (optional) is the page's whole <title>, written out in full and used as it is, without the
-    // " | CustomDomain docs" suffix the site template adds to `title`. It lets a page keep a short H1 and sidebar
+    // " | CustomDomain™ docs" suffix the site template adds to `title`. It lets a page keep a short H1 and sidebar
     // label while its search title says what the page answers (docs/dns/providers, docs/dns/email-dns).
     // `metaDescription` (optional) is the longer description for search and social tags (150 to 160 characters
     // reads best there); the visible `description` under the title stays one short line, as Better Auth's docs.

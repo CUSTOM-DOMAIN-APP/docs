@@ -55,6 +55,18 @@ test("counts print inline, in Markdown and MDX comment styles", () => {
   assert.equal(numberWord(21), "twenty-one");
 });
 
+test("coverage adds the automatic count once the generator writes it, and prefers providers_recognized", () => {
+  const f = facts();
+  f.counts.providers_recognized = 341;
+  f.counts.providers_automatic = 80;
+  assert.match(coverageBlock(f), /\| DNS and registrar providers \| 341 recognized, 80 with automatic setup \|/);
+});
+
+test("the recognized count prints inline", () => {
+  const md = "recognizes {/* catalog:providers-recognized */}0{/* /catalog:providers-recognized */} providers";
+  assert.equal(applyBlocks(md, facts(), null), "recognizes {/* catalog:providers-recognized */}339{/* /catalog:providers-recognized */} providers");
+});
+
 test("a comment closed with --!> also ends a block", () => {
   const md = "<!-- catalog:providers-floor -->0<!-- /catalog:providers-floor --!>";
   assert.equal(applyBlocks(md, facts(), null), "<!-- catalog:providers-floor -->300<!-- /catalog:providers-floor --!>");
@@ -62,7 +74,9 @@ test("a comment closed with --!> also ends a block", () => {
 
 test("coverage prints the provider count alone until the facts carry a coverage block", () => {
   const t = coverageBlock(facts());
-  assert.match(t, /\| DNS and registrar providers \| 339 active \|/);
+  assert.match(t, /\| DNS and registrar providers \| 339 recognized \|/);
+  assert.doesNotMatch(t, /active/, "the count is said as recognized, not active");
+  assert.match(t, /GET https:\/\/api\.customdomain\.ai\/v1\/providers/);
   assert.doesNotMatch(t, /Top-level domains|Countries and territories/);
 });
 

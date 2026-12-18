@@ -37,10 +37,10 @@ const fontVariables = `${GeistSans.variable} ${GeistMono.variable}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://docs.customdomain.ai"),
-  // Machine fields name the product without the ™ (D-2, see lib/machine-text.ts).
+  // Machine fields name the product as CustomDomain™, like every other place the brand is written (lib/machine-text.ts).
   title: {
-    default: "CustomDomain docs",
-    template: "%s | CustomDomain docs",
+    default: "CustomDomain™ docs",
+    template: "%s | CustomDomain™ docs",
   },
   description:
     "Guides, concepts and API reference for connecting customer-owned domains to a SaaS platform, with automatic DNS setup, record checks and TLS.",

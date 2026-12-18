@@ -1,0 +1,44 @@
+---
+title: "Connect your own DNS server (RFC 2136)"
+description: "Connect a domain on your own DNS server with a TSIG key."
+metaDescription: "Put a custom domain served by your own DNS server (BIND, Knot, PowerDNS and others) on your app with automatic HTTPS, using signed dynamic updates (RFC 2136)."
+---
+
+**Setup type: Automatic (TSIG key), self-hosted.** You give CustomDomain™ a TSIG key that may update the zone, and the address of your server, and the records are written for you with signed dynamic updates.
+
+Use this when your domain is served by an authoritative DNS server you run yourself, such as BIND, Knot DNS or PowerDNS, that accepts dynamic updates signed with a TSIG key ([RFC 2136](https://datatracker.ietf.org/doc/html/rfc2136)).
+
+## What you'll need
+
+- An authoritative DNS server for the domain that accepts TSIG signed dynamic updates for its zone.
+- The server on a public address, reachable from the internet on TCP port 53 (or the port you choose).
+- The key also allowed to transfer the zone, so CustomDomain™ can read the records back.
+
+## The records
+
+CustomDomain™ gives you the authoritative records for **your** account in the dashboard, typically a `CNAME` (or apex `A`) pointing your domain at the edge. Use the values shown there; the shape is always the same, the target is per-account. There is no separate ownership TXT to add on this path: control is proven by the rail itself, or by the records appearing in your own authoritative DNS. See [Setup types](/docs/concepts/ownership-and-setup-types#control-is-proven-by-the-rail).
+
+## Setting it up on your server
+
+1. Create a TSIG key on your server (for example with `tsig-keygen` for BIND or `keymgr` for Knot) and allow it to update the zone.
+2. Allow the same key to transfer the zone.
+3. In the connect flow, choose **Your DNS server (RFC 2136)**. Enter the server address (a public host name or IP, with `:port` if it is not 53), the key name, the algorithm and the secret, exactly as your server's configuration shows them.
+4. CustomDomain™ writes the records and verifies them.
+
+## Server specifics
+
+- Your server must answer on a public address. CustomDomain™ never connects to a private or local address, and it reaches providers from the address listed under [Domain providers](/docs/dns/providers#with-an-api-key); allow it if your server limits who can connect.
+- The algorithm is one of `hmac-sha256` (recommended), `hmac-sha384`, `hmac-sha512`, `hmac-sha1` or `hmac-md5`. The secret is the base64 text from the key file.
+- Limit the key to the one zone, and to the names CustomDomain™ needs if your server supports update policies.
+- Nothing detects your server from a domain's name servers, because every server has its own names. Choose it yourself.
+- Through the API, `credential.token` is `keyName:algorithm:secret@host`, with `:port` after the host when it is not 53.
+
+## How you know it worked
+
+CustomDomain™ polls public DNS and issues the TLS certificate automatically. When the dashboard shows the domain **live**, HTTPS is serving. Drift monitoring then watches the records so a later change at the provider doesn't silently break the domain.
+
+## Related
+
+- [All DNS providers](/docs/providers), the full connection catalog.
+- [Domain providers](/docs/dns/providers#with-an-api-key), every API key provider in one table.
+- [Quickstart](/docs/quickstart)
