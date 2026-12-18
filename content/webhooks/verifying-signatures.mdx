@@ -1,48 +1,78 @@
 ---
 title: Verifying signatures
 description: "Check that a webhook came from us."
-metaDescription: "Verify webhook deliveries with the X-JE-Signature HMAC-SHA256 header and the timestamp, and reject replayed requests using a recommended five minute window."
+metaDescription: "Verify webhook deliveries with the CustomDomain-Signature HMAC-SHA256 header and the CustomDomain-Timestamp header, reject replays with a five minute window, and keep verifying while a signing secret is rotated."
 ---
 
 Each delivery carries these headers:
 
-- `X-JE-Timestamp: <unix seconds>`: when the delivery was signed.
-- `X-JE-Signature: sha256=<hex>`: an HMAC-SHA256, keyed by your endpoint's
-  signing secret (`whsec_…`), over the string `${timestamp}.${rawBody}` (the
-  timestamp, a dot, then the **exact bytes** of the request body).
-- `X-JE-Event-Id: evt_…`: the event `id`, the same on every retry. Use it to
-  deduplicate.
-
-The same three values are also sent as `CustomDomain-Timestamp`,
-`CustomDomain-Signature` and `CustomDomain-Event-Id`. Read either set; new
-code should use the `CustomDomain-*` names.
+- `CustomDomain-Timestamp: <unix seconds>`: when the delivery was signed.
+- `CustomDomain-Signature: sha256=<hex>`: an HMAC-SHA256, keyed by your
+  endpoint's signing secret (`whsec_…`), over the string
+  `${timestamp}.${rawBody}` (the timestamp, a dot, then the **exact bytes** of
+  the request body). While the secret is being
+  [rotated](/docs/webhooks/overview#rotate-the-signing-secret), the header holds
+  more than one value; see [below](#several-signatures-in-one-header).
+- `CustomDomain-Event-Id: evt_…`: the event `id`, the same on every retry. Use
+  it to deduplicate.
 
 A delivery can arrive more than once and out of order. Drop repeats by the
 event `id`, and order by `created_at`.
 
 Binding the timestamp into the signature lets you reject **replays**: check that
-the timestamp is recent (a 5-minute window is recommended) before trusting the
+the timestamp is recent (a 5 minute window is recommended) before trusting the
 payload. Each attempt, including retries, is re-signed with a fresh timestamp.
 
 ```js
 const crypto = require('crypto');
 
-function verify(rawBody, tsHeader, sigHeader, secret, toleranceSec = 300) {
+// Header names are case insensitive; most frameworks hand them to you in lower case.
+function verify(rawBody, tsHeader, sigHeader, secrets, toleranceSec = 300) {
   const ts = parseInt(tsHeader, 10);
   if (!Number.isFinite(ts)) return false;
   if (Math.abs(Date.now() / 1000 - ts) > toleranceSec) return false; // replay window
-  const expected = 'sha256=' + crypto
-    .createHmac('sha256', secret)
-    .update(`${ts}.`)
-    .update(rawBody)
-    .digest('hex');
-  const a = Buffer.from(sigHeader || ''), b = Buffer.from(expected);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  const presented = String(sigHeader || '').split(',').map((v) => Buffer.from(v.trim()));
+  return [].concat(secrets).some((secret) => {
+    const expected = Buffer.from('sha256=' + crypto
+      .createHmac('sha256', secret)
+      .update(`${ts}.`)
+      .update(rawBody)
+      .digest('hex'));
+    return presented.some((v) => v.length === expected.length && crypto.timingSafeEqual(v, expected));
+  });
 }
+
+// verify(req.rawBody, req.headers['customdomain-timestamp'], req.headers['customdomain-signature'], process.env.WEBHOOK_SECRET)
 ```
 
 Compute the HMAC over the exact bytes received (don't re-serialize the JSON) and
 prepend `${timestamp}.` before hashing. The comparison must be constant-time.
+
+## Several signatures in one header [#several-signatures-in-one-header]
+
+While a [secret rotation](/docs/webhooks/overview#rotate-the-signing-secret)'s
+overlap window is open, every delivery is signed with both secrets. The signature
+header then holds one `sha256=` value per secret, joined by a comma, the new
+secret first:
+
+```text
+CustomDomain-Signature: sha256=<hex under the new secret>,sha256=<hex under the old secret>
+```
+
+Split the header on the comma and accept the delivery when any value matches a
+secret you hold. A receiver that compares the whole header with one expected value
+refuses every delivery during the window, so split even before you plan to rotate.
+The sample above already does: pass it one secret, or both while you switch over
+(`[newSecret, oldSecret]`). When the window ends, the header holds one value again.
+
+## Legacy header names [#legacy-header-names]
+
+Endpoints created before 2027-12-31 also receive the same three values under older
+names: `X-JE-Timestamp`, `X-JE-Signature` and `X-JE-Event-Id` (and
+`JustEasy-Signature-V3` with `JustEasy-Timestamp`). They carry exactly the same
+values, so a receiver that reads them keeps working. An endpoint created on or after
+2027-12-31 gets the `CustomDomain-*` names only. Move any receiver that still reads
+an older name to the `CustomDomain-*` names.
 
 ## Send yourself a signed test delivery
 
@@ -57,9 +87,9 @@ TS=$(date +%s)
 SIG=$(printf '%s.%s' "$TS" "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" -hex | sed 's/^.* //')
 curl -X POST http://localhost:3000/webhooks/cd \
   -H "Content-Type: application/json" \
-  -H "X-JE-Timestamp: $TS" \
-  -H "X-JE-Signature: sha256=$SIG" \
-  -H "X-JE-Event-Id: evt_test" \
+  -H "CustomDomain-Timestamp: $TS" \
+  -H "CustomDomain-Signature: sha256=$SIG" \
+  -H "CustomDomain-Event-Id: evt_test" \
   -d "$BODY"
 ```
 
@@ -75,9 +105,9 @@ const res = await fetch("http://localhost:3000/webhooks/cd", {
   method: "POST",
   headers: {
     "Content-Type": "application/json",
-    "X-JE-Timestamp": String(ts),
-    "X-JE-Signature": signature,
-    "X-JE-Event-Id": "evt_test",
+    "CustomDomain-Timestamp": String(ts),
+    "CustomDomain-Signature": signature,
+    "CustomDomain-Event-Id": "evt_test",
   },
   body,
 });

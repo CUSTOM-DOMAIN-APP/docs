@@ -88,6 +88,7 @@ leaves out a [Sandbox](/docs/build/sandbox) application's endpoints unless
 | `nameservers.failed` | The move stopped. `failure_code` says why. |
 | `nameservers.rolled_back` | The domain was moved back, to its previous nameservers or to its registrar's own DNS (`rollback_target`). |
 | `nameservers.drifted` | An active move's nameservers were changed away. `observed_nameservers` says to what. |
+| `usage.alert` | The workspace has used 80 percent of the domains its plan includes, and not yet all of them. Sent once per plan window, to each live application of the workspace (never to a [Sandbox](/docs/build/sandbox) one). It carries a `usage` object (see [below](#payload-envelope)) and no `domain`. |
 | `webhook.test` | You sent a test with [`POST /v1/webhooks/{id}:test`](/docs/api-reference/webhooks/testWebhook). It is delivered once, to that endpoint only, whatever events the endpoint subscribes to. |
 | `domain.record_missing` | [Monitoring](/docs/connect-flow/monitoring) confirmed a record disappeared or was repointed. `drift` carries `record_type`, `verdict` (`record_missing` or `record_changed`), `expected`, `observed` and `action` (`auto_fixed`, `fix_failed` or `action_required`). |
 | `domain.record_restored` | A previously missing record is observed again. |
@@ -109,7 +110,8 @@ delivered, so subscribe only to the events above.
   produced by the hourly Monitor sweep, which **delivers** them only where
   drift alerts are switched on for the service. Where they are off (the hosted default) no drift webhooks are sent. `domain.purchased`
   (and `purchase.error`) require the Sell purchase path, which is live on the
-  hosted service (gated by `SELL_PURCHASE_ENABLED`).
+  hosted service (gated by `SELL_PURCHASE_ENABLED`). `usage.alert` is sent only
+  to a workspace that has usage alerts switched on.
 </Callout>
 
 ## Payload envelope
@@ -221,6 +223,23 @@ Additional conditional fields ride connection events:
 
   The shape is illustrative: the values are made up. `scopes` is left out for a
   provider whose keys have none, as here.
+- `usage`: on `usage.alert`, the plan usage it is about: `percent` (the line
+  crossed, `80`), `used` (the domains counted so far in this plan window),
+  `quota` (the domains the plan includes in the window), `window_months` (how
+  many calendar months the window spans, `1` or `12`) and `plan` (the plan's
+  id). Plans and their quotas are at
+  [Plans and quotas](/docs/billing/plans-and-quotas).
+
+  ```json
+  {
+    "id": "evt_…",
+    "type": "usage.alert",
+    "usage": { "percent": 80, "used": 40, "quota": 50, "window_months": 1, "plan": "core" },
+    "created_at": "2026-12-18T12:00:00Z"
+  }
+  ```
+
+  The shape is illustrative: the values are made up.
 - `sandbox`: `true` on an event from a [Sandbox](/docs/build/sandbox)
   application, whose domain is a simulated `.test` name. Real events carry no
   `sandbox` field. Sandbox events are signed and delivered like any other, so
@@ -249,5 +268,28 @@ Additional conditional fields ride connection events:
 
 Endpoints should be **idempotent**: the same event can arrive more than once on
 retry. Deduplicate on the envelope `id`, or on `domain` + `type`.
+
+## Rotate the signing secret [#rotate-the-signing-secret]
+
+To replace an endpoint's secret without missing a delivery, rotate it with
+[`POST /v1/webhooks/{id}/secret:rotate`](/docs/api-reference/webhooks/rotateWebhookSecret).
+The endpoint keeps its id. The answer holds the new `secret` (`whsec_…`),
+shown once, so store it right away.
+
+The old secret keeps signing for an overlap window, so you can move your
+receiver to the new one at your own pace. `overlap_seconds` sets the window: a
+day when you leave it out, at most a week, and `0` ends the old secret at once.
+`previous_secret_expires_at` in the answer says when the old secret stops.
+
+While the window is open, each signature header holds one `sha256=` value per
+secret, joined by a comma, the new secret first. A receiver that holds either
+secret verifies the delivery: see
+[several signatures in one header](/docs/webhooks/verifying-signatures#several-signatures-in-one-header).
+When the window ends, only the new secret signs. Only an admin or an owner can
+rotate a secret.
+
+Rotation is being switched on workspace by workspace. Until it is on for yours,
+the route answers `404`: register a new endpoint, move your receiver to its
+secret, then delete the old endpoint.
 
 Next: [verify signatures](/docs/webhooks/verifying-signatures).

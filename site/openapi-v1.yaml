@@ -6375,6 +6375,11 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/NameserverMigration' }
                   stats: { $ref: '#/components/schemas/NameserverMigrationStats' }
+                  managed_dns:
+                    type: boolean
+                    description: >-
+                      Whether this deployment runs managed DNS, so a setting with a `managed` target can be saved. When
+                      it is `false`, saving one answers `400 managed_dns_unavailable`.
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
@@ -9458,7 +9463,9 @@ paths:
         false and nothing changes. A paid second checkout for a workspace whose
         subscription still bills is held for review: `confirmed` is false,
         nothing changes, and the billing view shows the subscription that still
-        bills. Idempotent with the webhook. Requires `billing:manage`.
+        bills. A completed card setup session (from `/billing/setup`) makes the
+        saved card the workspace's default payment method, and the answer's
+        `mode` is `setup`. Idempotent with the webhook. Requires `billing:manage`.
       security:
         - apiKey: []
       requestBody:
@@ -9479,6 +9486,7 @@ paths:
                 type: object
                 properties:
                   confirmed: { type: boolean }
+                  mode: { type: string, enum: [setup], description: 'Present for a card setup session.' }
                   session_status: { type: string, examples: ['complete', 'open'] }
                   payment_status: { type: string, examples: ['paid', 'no_payment_required', 'unpaid'] }
                   billing: { $ref: '#/components/schemas/BillingStatus' }
@@ -13751,6 +13759,7 @@ components:
         - widget_update_required
         - workspace_suspended
         - write_access_needed
+        - write_in_progress
         - www_redirect_apex_only
         - zone_host_unsupported
         - zone_not_reached
@@ -18337,6 +18346,7 @@ components:
         redirect_uri: { type: string, description: Where the authorization code goes if the person approves. }
         scopes: { type: array, items: { $ref: '#/components/schemas/AgentScope' }, description: What the agent asked for. }
         state: { type: string, description: "The agent's own state value, echoed back to it." }
+        issuer: { type: string, description: "The authorization server's issuer identifier. Add it as `iss` when Deny sends the browser back with `error=access_denied` (RFC 9207); the approval's `redirect_uri` already carries it." }
         redirect_host: { type: string, description: "The host of `redirect_uri`. The client cannot choose it freely the way it chooses its name, so show it." }
         verified: { type: boolean, description: "True when `redirect_host` is a known assistant's own callback host or a loopback address, and the name imitates no brand." }
         verified_as: { type: string, description: The known assistant `redirect_host` belongs to. }

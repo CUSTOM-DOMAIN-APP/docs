@@ -123,6 +123,12 @@ const nextConfig: NextConfig = {
       { source: "/docs/getting-started/mcp.md", destination: "/docs/mcp/get-started.md", permanent: true },
       { source: "/docs/getting-started/overview", destination: "/docs/quickstart", permanent: true },
       { source: "/docs/getting-started/overview.md", destination: "/docs/quickstart.md", permanent: true },
+      // The workspace default key routes are internal (x-internal in the spec): the public API answers 404, so their
+      // generated pages were removed. Old links land on the page that explains the default key.
+      ...["ensureDefaultApiKey", "rotateDefaultApiKey"].flatMap((op) => [
+        { source: `/docs/api-reference/workspace/${op}`, destination: "/docs/authentication/overview", permanent: true },
+        { source: `/docs/api-reference/workspace/${op}.md`, destination: "/docs/authentication/overview.md", permanent: true },
+      ]),
       ...API_REFERENCE_MOVES.flatMap(([from, to, op]) => [
         { source: `/docs/api-reference/${from}/${op}`, destination: `/docs/api-reference/${to}/${op}`, permanent: true },
         { source: `/docs/api-reference/${from}/${op}.md`, destination: `/docs/api-reference/${to}/${op}.md`, permanent: true },
