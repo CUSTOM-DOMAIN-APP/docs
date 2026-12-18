@@ -99,23 +99,25 @@ Each is a deliberate decision for a human, and none blocks a docs change.
    in-app `/docs` path. They keep working through the redirect, with one extra
    hop. Pointing them straight at `https://docs.customdomain.ai` is cosmetic.
 3. **The vendored API spec and reference.** `site/openapi-v1.yaml` is a
-   hand-vendored copy of the product repo's `apps/app/openapi-v1.yaml`, and
-   `content/api-reference/**` (every page except `index.mdx`) is generated from
-   it. To refresh both: copy the spec in, run `npx tsx scripts/gen-api-reference.mts`
+   byte copy of the product repo's `apps/app/openapi-v1.yaml` at its deployed
+   commit, and `content/api-reference/**` (every page except `index.mdx`) is
+   generated from it. Operations marked `x-internal: true` are left out by
+   `site/src/lib/openapi.ts`, as the served spec leaves them out, so they get no
+   page. `npm test` in `site/` fails when the copy, less those operations,
+   differs from `https://api.customdomain.ai/v1/openapi.json`, when an internal
+   operation has a page, when a published one has none, or when the webhook
+   event table in `content/webhooks/overview.mdx` differs from the spec's
+   `webhooks` keys. Re-vendor right after each product deploy that changes the
+   spec. To refresh both: copy the spec in, run `npx tsx scripts/gen-api-reference.mts`
    from `site/` (it rewrites every page, so keep only the pages whose text really
    changed), then fix the `meta.json` of each group to list its pages in spec order.
    The group of a page is the operation's tag, so a renamed tag moves its pages;
    add the old addresses to `API_REFERENCE_MOVES` in `site/next.config.ts` so they
-   keep answering. `scripts/docs-sync-pr.sh --check` in the product repo compares
-   the spec copies.
+   keep answering. In the product repo, `scripts/docs-sync-pr.sh --check` and
+   `infra/scripts/check-openapi-sync.sh --docs <path to this repo's site/openapi-v1.yaml>`
+   compare the spec copies.
 
-   **Known differences from the product spec (2026-12-08): wording corrections.**
-   `site/openapi-v1.yaml` is the product's spec at release 9
-   (`origin/revamp/r9-precheck`, `f9379c7`), except for a few descriptions that
-   the product spec worded with deployment internals and that are worded here as
-   plain behaviour: the billing status `enforcement` field, the plan `hard_cap`
-   description, the provider key tasks list, the connect analytics `truncated`
-   note and the `origin` rule of the widget token. The product spec carries the
-   same wording from its next release (`revamp/w-spec-public-wording`); until then
-   the `--check` difference is those lines. Read `git diff` of the file for
-   a docs correction the product spec lacks before you commit the next vendored copy.
+   **State (2026-12-18):** the copy is the product's `origin/main` at `6bc40f8d3`,
+   byte for byte. Less its two internal operations (the workspace default key
+   routes) it equals the served spec. A wording fix belongs in the product spec,
+   never only here.

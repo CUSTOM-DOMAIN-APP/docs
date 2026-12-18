@@ -1,18 +1,20 @@
+/**
+ * The API spec the reference pages render. Every generated page under content/api-reference embeds
+ * <Comp document="./openapi-v1.yaml" .../> and resolves against the schema id "./openapi-v1.yaml" below.
+ * site/openapi-v1.yaml is a byte copy of the product repository's apps/app/openapi-v1.yaml (see DEPLOYMENT.md);
+ * operations marked `x-internal: true` are dropped here, as the served GET /v1/openapi.json drops them, so an
+ * internal route never renders or gets generated. tests/spec-sync.test.ts checks the copy against the served spec.
+ */
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { parse } from "yaml";
 import { createOpenAPI } from "fumadocs-openapi/server";
+import { publishedSpec } from "./openapi-published.mjs";
 
-// The ~47 generated content/api-reference/**/*.mdx pages each embed a
-// <Comp document="./openapi-v1.yaml" .../> component and expect an
-// `_openapi.preload` frontmatter entry to resolve against this spec.
-//
-// This file is a vendored copy of apps/app/openapi-v1.yaml (the product API
-// spec), not a new canonical location for it. The product repo remains the
-// source of truth for the API surface itself; this copy only exists so the
-// standalone docs site can render the reference pages without depending on
-// the product repo at build time. See DEPLOYMENT.md for the reconciliation
-// note (keeping the two copies in sync is a follow-up decision, not solved
-// here).
-const SPEC_PATH = "./openapi-v1.yaml";
+const SPEC_ID = "./openapi-v1.yaml";
 
 export const openapi = createOpenAPI({
-  input: [SPEC_PATH],
+  input: {
+    [SPEC_ID]: async () => publishedSpec(parse(await readFile(path.join(process.cwd(), "openapi-v1.yaml"), "utf8"))),
+  },
 });
