@@ -140,6 +140,7 @@ paths:
   /tenants:
     post:
       operationId: createTenant
+      x-internal: true
       summary: Create a tenant
       tags: [Workspace]
       description: Operator provisioning endpoint. Requires the management key in production.
@@ -165,6 +166,7 @@ paths:
   /tenants/{id}:
     get:
       operationId: getTenant
+      x-internal: true
       summary: Get a tenant
       tags: [Workspace]
       security:
@@ -330,6 +332,7 @@ paths:
   /stats:
     get:
       operationId: getStats
+      x-internal: true
       summary: Aggregate counts across all tenants (operator)
       tags: [Workspace]
       description: >-
@@ -633,6 +636,14 @@ paths:
         request naming another one is refused with `403` `key_application_mismatch`. `scope` `workspace`
         makes a key with no binding, for the workspace routes (admin and
         above, never for a Sandbox application or an agent token).
+
+
+        A key created with an API key is never wider than that key: a key
+        with scopes can only give scopes it holds (and must list them), a key
+        made for an application cannot create a `workspace` key, and an
+        expiring key cannot create a key that ends later (with no
+        `expires_at`, the new key ends when its creator does). Each refusal
+        is `403` `key_exceeds_minter`.
 
 
         Accepts an optional `Idempotency-Key`. A replay answers the first `201`
@@ -9695,9 +9706,10 @@ paths:
       description: >-
         The most recent events of the caller's workspace. With a key held by an
         owner or admin, events are returned as recorded. With a member's or a
-        viewer's key, and with a widget token, addresses, email addresses and
-        free-text reasons are removed. A widget token sees only events about its
-        own application. A delegated agent token needs `audit:read`.
+        viewer's key, addresses, email addresses and free-text reasons are
+        removed. A widget token, of any scope, is refused with `403`
+        (`forbidden`): widget tokens work only on the browser facing Connect
+        routes. A delegated agent token needs `audit:read`.
 
 
         A page holds up to 200 events, newest first. When older events remain
@@ -9718,7 +9730,6 @@ paths:
       security:
         - managementKey: []
         - apiKey: []
-        - widgetJWT: []
         - agentToken: ['audit:read']
       responses:
         '200':
@@ -13667,6 +13678,7 @@ components:
         - invite_accept_requires_console
         - invite_expired
         - key_application_mismatch
+        - key_exceeds_minter
         - keyless_invalid
         - keyless_not_granted
         - keyless_proof_missing
@@ -13735,7 +13747,16 @@ components:
         - sandbox_domain_required
         - sandbox_domain_reserved
         - sandbox_limit
+        - sandbox_name_used
+        - sandbox_names_console_only
         - sandbox_not_allowed
+        - sandbox_run_active
+        - sandbox_run_written
+        - sandbox_zone_busy
+        - sandbox_zone_limit
+        - sandbox_zone_not_eligible
+        - sandbox_zone_rate_limited
+        - sandbox_zone_unavailable
         - saved_access_available
         - saved_access_link_failed
         - saved_access_not_usable
@@ -17129,7 +17150,7 @@ components:
           type: array
           description: >-
             Existing DNS records the automatic write would replace
-            (`value-mismatch`, `cname-collision`, `spf-merge`); these count
+            (`value-mismatch`, `cname-collision`, `spf-merge`, `mx-replace`, `mail-txt-replace`); these count
             toward `will_fallback_to_manual`. Within /v1 a
             `caa-blocks-letsencrypt` advisory is also listed here, as before
             `advisories` existed; it never counts toward the fallback, and new
@@ -17137,7 +17158,7 @@ components:
           items:
             type: object
             properties:
-              kind: { type: string, description: 'value-mismatch | cname-collision | spf-merge | caa-blocks-letsencrypt' }
+              kind: { type: string, description: 'value-mismatch | cname-collision | spf-merge | mx-replace | mail-txt-replace | caa-blocks-letsencrypt' }
               host: { type: string }
               type: { type: string }
               existing: { type: string }

@@ -39,10 +39,7 @@ const API_REFERENCE_MOVES: Array<[string, string, string]> = [
   ["secure", "serving-and-https", "listCertificates"],
   ["secure", "serving-and-https", "provisionConnectionCertificate"],
   ["secure", "serving-and-https", "renewConnectionCertificate"],
-  ["tenancy", "workspace", "createTenant"],
   ["tenancy", "workspace", "ensureDefaultApiKey"],
-  ["tenancy", "workspace", "getStats"],
-  ["tenancy", "workspace", "getTenant"],
   ["tenancy", "workspace", "provisionTenant"],
   ["tenancy", "workspace", "rotateDefaultApiKey"],
   ["tenancy", "workspace", "updateTenant"],
@@ -129,6 +126,14 @@ const nextConfig: NextConfig = {
         { source: `/docs/api-reference/workspace/${op}`, destination: "/docs/authentication/overview", permanent: true },
         { source: `/docs/api-reference/workspace/${op}.md`, destination: "/docs/authentication/overview.md", permanent: true },
       ]),
+      // The operator tenant routes (createTenant, getTenant, getStats) are internal too: the public API answers 404 since
+      // hotfix 31, so their pages were removed. Both the current and the pre rename address land on the API reference home.
+      ...["createTenant", "getTenant", "getStats"].flatMap((op) =>
+        ["workspace", "tenancy/workspace"].flatMap((group) => [
+          { source: `/docs/api-reference/${group}/${op}`, destination: "/docs/api-reference", permanent: true },
+          { source: `/docs/api-reference/${group}/${op}.md`, destination: "/docs/api-reference.md", permanent: true },
+        ]),
+      ),
       ...API_REFERENCE_MOVES.flatMap(([from, to, op]) => [
         { source: `/docs/api-reference/${from}/${op}`, destination: `/docs/api-reference/${to}/${op}`, permanent: true },
         { source: `/docs/api-reference/${from}/${op}.md`, destination: `/docs/api-reference/${to}/${op}.md`, permanent: true },
