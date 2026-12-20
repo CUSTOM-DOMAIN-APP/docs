@@ -56,10 +56,11 @@ function walk(dir: string): string[] {
 const files = walk(CONTENT);
 const pages = files.filter((f) => f.endsWith(".mdx"));
 
-test("the spec marks the default key routes internal", () => {
+test("the spec marks the default key and operator tenant routes internal", () => {
   const ids = internalOperations(spec).map((o) => o.operationId);
-  assert.ok(ids.includes("ensureDefaultApiKey"), `internal operations: ${ids.join(", ")}`);
-  assert.ok(ids.includes("rotateDefaultApiKey"), `internal operations: ${ids.join(", ")}`);
+  for (const id of ["ensureDefaultApiKey", "rotateDefaultApiKey", "createTenant", "getTenant", "getStats"]) {
+    assert.ok(ids.includes(id), `${id} is not internal; internal operations: ${ids.join(", ")}`);
+  }
 });
 
 test("no x-internal operation has a reference page", () => {
