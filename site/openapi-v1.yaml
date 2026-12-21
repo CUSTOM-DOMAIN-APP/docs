@@ -1767,7 +1767,7 @@ paths:
         for an API key, an app-scoped token and a delegated agent token.
 
 
-        A domain another application already serves live is refused with
+        A domain another account already holds is refused with
         `409 domain_already_connected` before anything is written: move it by
         disconnecting it there first. When the ownership TXT flow is on the
         claim is accepted instead, and the ownership challenge decides it.
@@ -1975,8 +1975,8 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: >-
-            `domain_already_connected`: another application already serves this
-            domain live. Disconnect it there first, then connect it here.
+            `domain_already_connected`: another account already holds this
+            domain. Disconnect it there first, then connect it here.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4081,7 +4081,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: "A failed connection cannot be retried because the same application already has another active connection for this domain; retry that one instead" }
+        '409': { description: "A failed connection cannot be retried because the same application already has another active connection for this domain (retry that one instead), or because another account holds the domain (`domain_already_connected`)" }
   /connections/{id}:reconnect-link:
     post:
       operationId: createConnectionReconnectLink
