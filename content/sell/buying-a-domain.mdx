@@ -98,9 +98,10 @@ purchase gate. A purchase that takes no payment (`POST /v1/registrar/purchase`)
 has its own switch, `SELL_DIRECT_PURCHASE_ENABLED`, and is off on the hosted
 service: every purchase there goes through checkout.
 
-The [MCP server](/docs/mcp/overview) has a `create-domain-order` tool, but
-purchases through MCP are off on the hosted service. The tool is gated by a
+The [MCP server](/docs/mcp/overview) defines a `create-domain-order` tool, but
+the hosted server does not list it, so purchases through MCP are off on the
+hosted service. The tool runs only on a server you run yourself over `stdio`, and is gated by a
 [purchase authorization callback](/docs/mcp/overview#purchase-authorization-callback)
 as well as by the direct purchase switch, and the hosted service configures no
-callback, so it answers `rejected`. Agents can still read orders with
-`check-order-status` and `list-domain-orders`.
+callback, so it answers `rejected`. The order reading tools `check-order-status`
+and `list-domain-orders` are stdio only too. Read orders in the console or with the API.
