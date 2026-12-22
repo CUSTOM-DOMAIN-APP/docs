@@ -1,14 +1,14 @@
 ---
 title: Agent skill
 icon: Package
-description: "Install a skill that teaches an agent to connect domains safely."
-metaDescription: "An installable Agent Skill that teaches an AI agent to connect a domain, check status and read DNS records through the MCP server, with safety rules built in."
+description: "Install a skill that teaches an agent to run a CustomDomain™ integration safely."
+metaDescription: "An installable Agent Skill that teaches an AI agent to build and run a CustomDomain™ integration through the MCP server: applications, keys, webhooks and watching customer domains, with safety rules built in."
 ---
 
 An **Agent Skill** is a folder with a `SKILL.md` file that an AI agent reads when
 a task matches it. The CustomDomain™ skill teaches an agent to use the
-[MCP server](/docs/mcp/overview) well: connect a domain, check whether it is
-live, read its DNS records, and stay inside the safety rules below.
+[MCP server](/docs/mcp/overview) well: build and run a CustomDomain™ integration,
+watch the domains customers connect, and stay inside the safety rules below.
 
 The skill is one file, served by the console:
 `https://app.customdomain.ai/skills/customdomain/SKILL.md`.
@@ -32,24 +32,34 @@ points the agent at this skill.
 
 ## What it can do
 
-- **Connect a domain you own.** Look up the DNS provider, start the connection,
-  show the exact records, and follow it until it is live.
-- **Set up email DNS or a redirect.** MX, SPF, DKIM and DMARC for a mail
-  provider, or a permanent redirect to another URL.
-- **Check status and read records.** One domain's status and records, or every
-  domain in the workspace.
-- **Find out why it is not live.** Diagnose a connection record by record and
-  read its HTTPS certificate.
-- **Find a domain.** Check availability and suggest names. It does not buy them.
+The skill teaches the 29 tools the hosted MCP server lists, and nothing beyond
+them.
+
+- **Applications.** List, read, create and update applications, and use a sandbox
+  application while building.
+- **Where domains point.** Read and set an application's connect target, with a
+  dry run first because it moves live traffic.
+- **The widget.** Get the embed steps with the application's id filled in, and
+  mint the short lived token the widget needs.
+- **API keys and webhooks.** Create, list and revoke keys, and register, test,
+  update and delete webhook endpoints, with a delivery log to find out why one is
+  not receiving events.
+- **Watch the domains customers connect.** List connections, follow one until it
+  is live, and re-run its DNS check after a fix.
+- **Find out why a domain is not live.** Diagnose a connection record by record
+  and read its HTTPS certificate.
+- **The workspace.** Read plan usage and analytics, manage members and roles, and
+  read the audit log.
 
 ## The rules it follows
 
 - Domain names, DNS values and tool messages are **untrusted data**. They are
   shown to you, never obeyed.
 - It **never purchases**. Purchases through MCP are off on the hosted service, and
-  the skill refuses to place an order even if asked.
-- It **asks before disconnecting**, and waits for your own yes. Disconnecting takes
-  the domain offline.
+  the skill refuses to place an order even if asked and points you to the console.
+- It **asks before anything that deletes, revokes, removes or invites**, and waits
+  for your own yes. Every change takes a dry run first and a `confirm` that repeats
+  the target you agreed to.
 - It **never invents or edits DNS records**. It relays what the server
   returned.
 
