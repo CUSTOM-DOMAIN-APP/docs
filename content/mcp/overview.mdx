@@ -2,7 +2,7 @@
 title: Coding agents
 icon: Bot
 description: "The tools an AI agent can call to run a CustomDomain™ workspace."
-metaDescription: "The CustomDomain™ Model Context Protocol server: the 29 hosted tools an AI agent can call to run its workspace and check, list and diagnose connections, the tools that run only on a self-hosted server, plus scopes, transports and auth."
+metaDescription: "The CustomDomain™ Model Context Protocol server: the hosted tools an AI agent can call to run its workspace and check, list and diagnose connections, the tools that run only on a self-hosted server, plus scopes, transports and auth."
 ---
 
 {/* catalog:console-links */}
@@ -16,7 +16,7 @@ checking, rechecking and diagnosing your customers' connections. It calls the sa
 `/v1` API, and the agent never handles DNS records itself. The server adds no
 logic of its own.
 
-**The hosted server lists 29 tools.** A person connects a domain with the
+**The hosted server shows and repairs connections.** A person connects a domain with the
 [embedded widget](/docs/widget-sdk/installation-and-embed); the hosted server
 shows and repairs what the widget set up, but does not start a connection. The
 tools that start a connection, look up a provider, add email records, forward a
@@ -77,8 +77,8 @@ The hosted tools are listed in the next section. Support: support@customdomain.a
 
 ## Tools
 
-The hosted server at `https://mcp.customdomain.ai/mcp` lists the 29 tools below, in
-this order. None of them takes DNS records as input. Records always come from the
+The hosted server at `https://mcp.customdomain.ai/mcp` registers the tools below in a
+fixed order. None of them takes DNS records as input. Records always come from the
 control plane, so an agent can never inject them. Each tool needs one scope (see
 [Scopes](#scopes)). The live list is in
 [the manifest](https://mcp.customdomain.ai/.well-known/agent/mcp.json).
@@ -104,17 +104,17 @@ control plane, so an agent can never inject them. Each tool needs one scope (see
 | `list-webhooks` | `{ applicationId? }` | `app:read` | List the webhook endpoints: id, application, URL, events and creation time. A signing secret is never listed. Read only. |
 | `create-webhook` | `{ url, events?, applicationId?, confirm? }` | `app:write` | Register an https endpoint for domain events on an application: the one named by `applicationId`, or the sign in's own when it is left out. The signing secret is shown this once. With no events the endpoint gets every event. |
 | `update-webhook` | `{ webhookId, url?, events?, confirm }` | `app:write` | Change an endpoint's URL, its events, or both, and keep its signing secret, which is never returned. Fields left out keep their value; an empty events list means every event. `confirm` repeats the endpoint's id. |
-| `test-webhook` | `{ webhookId, confirm?, dryRun? }` | `app:write` | Send a signed test event to an endpoint now and report how it answered. |
+| `test-webhook` | `{ webhookId, confirm?, dryRun? }` | `app:write` | Send a signed test event to an endpoint now and report how it answered. `confirm` repeats the endpoint's id. |
 | `delete-webhook` | `{ webhookId, confirm }` | `app:write` | Delete a webhook endpoint; it receives no more events. `confirm` repeats the endpoint's id. |
 | `list-webhook-deliveries` | `{ applicationId?, eventType? }` | `app:read` | List recent delivery attempts, newest first, with the status the endpoint answered and any error. Read only. |
 | `list-members` | `{}` | `member:read` | List the workspace's members and open invitations: email, role, status and when an invitation expires. Read only. |
-| `invite-member` | `{ email, role, confirm?, dryRun? }` | `member:manage` | Invite a person by email as an `admin`, `member` or `viewer`. Only a person makes an owner, in the console. |
+| `invite-member` | `{ email, role, confirm?, dryRun? }` | `member:manage` | Invite a person by email as an `admin`, `member` or `viewer`. Only a person makes an owner, in the console. `confirm` repeats the email address. |
 | `change-member-role` | `{ memberId, role, confirm }` | `member:manage` | Change a member's role to `admin`, `member` or `viewer`. A lower role takes rights away from the person at once. An owner's role stays with a person in the console. `confirm` repeats the member's id. |
 | `remove-member` | `{ memberId, confirm }` | `member:manage` | Remove a member, or withdraw an open invitation. The person loses access at once. `confirm` repeats the member's id. |
 | `read-audit-log` | `{ action?, limit? }` | `audit:read` | Read the audit log, newest first: who did what to which target and when. An agent's actions show as `agent:<grant id>`. Read only. |
 | `get-usage` | `{ period? }` | `stats:read` | Read plan usage for a billing period (`YYYY-MM`): the plan, domains used against the quota and what remains. Read only. |
 | `get-analytics` | `{ days?, applicationId? }` | `stats:read` | Read how customers' domains are doing over the last days (1 to 180, default 30): connection attempts started and finished, connections live, pending or failed, the live rate, the median time to go live and a count for each day. The whole workspace, or one application with `applicationId`. Read only. |
-{/* NEW TOOLS GO HERE: add one row per new tool directly above this line. The tool count is generated from catalog-facts.json (run `node scripts/apply-catalog.mjs`), not edited by hand. This marker stays; the docs sync test reads it. */}
+{/* NEW TOOLS GO HERE: add one row per new tool directly above this line. The docs print no tool count. This marker stays; the docs sync test reads it. */}
 
 The scope is checked twice. A delegated agent token must carry the tool's scope,
 or the call is refused before it runs; the control plane checks the same scope
@@ -123,7 +123,7 @@ no scopes: the control plane authorizes each call.
 
 ### Stdio only tools
 
-The server defines 19 more tools. The hosted server does not list them: they run
+The server defines more tools. The hosted server does not list them: they run
 only when you run the server yourself over the `stdio` transport (see
 [Transports](#transports)), with your own API key. They start and repair
 connections, look up a provider, set up email records and forwarding, buy domains
@@ -173,16 +173,17 @@ the console.
 An agent should show a person what a change will do before it makes it. The tools that
 change something take inputs for that.
 
-- **Tools that connect, forward, set up email, invite or test** (`connect-domain`,
-  `reapply-connection`, `forward-domain`, `add-email`, `invite-member`, `test-webhook`) take
+- **Tools that connect, forward or set up email, which run only over `stdio`** (`connect-domain`,
+  `reapply-connection`, `forward-domain`, `add-email`) take
   two optional booleans. `dryRun: true` says what would happen and changes nothing. `confirm: true`
   says the person agreed, and the call goes ahead. A call with neither changes nothing and
-  answers `confirmation_required`. If both are sent, the dry run wins. Of these, `invite-member`
-  and `test-webhook` are on the hosted server; the others run only over `stdio`.
-- **Tools that hand out a credential or change what end users are offered** (`create-application`,
-  `update-application`, `mint-widget-token`, `create-api-key`, `create-webhook`) take an optional
-  string `confirm`. Without it nothing changes and the answer is a preview of what the call would do.
-  Send `confirm` with the application's name for `create-application`, the URL for `create-webhook`,
+  answers `confirmation_required`. If both are sent, the dry run wins.
+- **Tools that hand out a credential, change what end users are offered, invite or test** (`create-application`,
+  `update-application`, `mint-widget-token`, `create-api-key`, `create-webhook`, `invite-member`,
+  `test-webhook`) take a text `confirm` that repeats the target, not a true or false value, and an optional
+  `dryRun: true`. Without `confirm` nothing changes; for the first five the answer is a preview of what the call
+  would do. Send `confirm` with the application's name for `create-application`, the URL for `create-webhook`,
+  the email address for `invite-member`, the endpoint's id for `test-webhook`,
   and the application's id for the other three. A value that does not match answers
   `confirmation_mismatch` and changes nothing.
 - **Tools that remove or take a domain offline** keep their own required `confirm`, shown in the table.
