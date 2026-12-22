@@ -1,13 +1,17 @@
 ---
 title: "MCP: drive it from an agent"
 icon: Bot
-description: "Let an AI agent connect and check domains."
-metaDescription: "Let an AI agent discover providers, start domain connections and read their status through the hosted MCP server, with API key or scoped agent token access."
+description: "Let an AI agent run your workspace and check your customers' domains."
+metaDescription: "Let an AI agent list, check, recheck and diagnose domain connections and run its workspace through the hosted MCP server, with API key or scoped agent token access."
 ---
 
-Use the MCP server when an **agent** should connect domains for a user. Claude,
-Cursor or your own MCP client can find providers, start connections and read
-their status. It is the same API, behind a tool interface.
+Use the MCP server when an **agent** should run your CustomDomain™ workspace and
+look after your customers' domains. Claude, Cursor or your own MCP client can
+list connections, read their status, diagnose one that is not live, and manage
+applications, keys, webhooks and members. It is the same API, behind a tool
+interface. The hosted server lists 29 tools. Your customer connects a domain in
+the [embedded widget](/docs/widget-sdk/installation-and-embed); the agent does
+not start a connection.
 
 ## Connect
 
@@ -16,13 +20,11 @@ their status. It is the same API, behind a tool interface.
 - Endpoint: `https://mcp.customdomain.ai/mcp` (Streamable HTTP).
 - **API key:** a `cd_live_…` key from the console's **Keys** page (an older
   `sk_` key keeps working), sent as `Authorization: Bearer <key>`. It works for
-  every tool except `create-domain-order`. It carries your whole workspace's
+  every hosted tool. It carries your whole workspace's
   authority, so give it only to agents you trust.
 - **Agent token:** the scoped option. A person approves exactly which scopes the
-  agent gets (`domains:read`, `domains:connect`, `domains:disconnect`,
-  `domains:purchase`) and can revoke it at any time. See
-  [Agent access](/docs/agents/overview).
-- **Purchases through MCP are off on the hosted service.**
+  agent gets (see [Scopes](/docs/mcp/overview#scopes)) and can revoke it at any
+  time. See [Agent access](/docs/agents/overview).
 - The **Coding agents** tab of **Keys** in the console
   has ready made setup for each client (with a key).
 - **VS Code in one command:**
@@ -55,84 +57,46 @@ to it: a command, or a few fields to fill in.
 
 ## The flow an agent should follow
 
-1. `discover-provider { domain }` is read only. It says where the domain's DNS
-   lives and which ways can run: `rails` (`domainConnect`, `oauth`, `secureSignIn`,
-   `apiKey`, `manual`, `dnsHosting` and `savedAccess`), `recommendedRail` and
-   `blockedReason` (the same truth as `rails` on `POST /v1/domains:check`). A person
-   starts a secure sign in, never an agent, so for an agent `secureSignIn` reads
-   `available: false` with `reason: caller_cannot_start` even where the provider
-   offers it: that is not a missing way. Do this **before** promising anything.
-2. `connect-domain { domain }` creates the connection and returns the `records` to
-   add, a `connectionId` and a `link` for the **human** to complete, with a
-   `linkKind` that says who opens it: `domain_connect` (one click at their DNS
-   provider) and `guided_setup` (a single use setup page for this one domain, with
-   no account, where they take the ways the domain offers) are for
-   the user; `console` needs a login to the workspace, so it is for a member of the
-   workspace. An API key or a client credentials token gets `guided_setup` where the
-   provider has no one click page; an agent token always gets `console`, so give the
-   user the `records`. A `guided_setup` link opens the setup for that one domain, so
-   send it only to the person who owns the domain. The agent never supplies DNS records: the server works them out.
-3. `check-connection-status { connectionId }` returns a `status` of `pending`,
-   `propagating`, `live` or `failed`. Stop when `connected` is `true`. A failed
-   connection says why in `errorCode`. `pending` has no deadline; a `failed`
-   connection can be retried by calling `connect-domain` again for the same
-   domain, which revives it.
-4. A domain that is not live yet: `diagnose-connection` says record by record
-   what public DNS shows and what is missing. Once the person has fixed it,
-   `recheck-connection` runs the check now. `check-certificate-status` reads the
-   HTTPS certificate; certificates renew on their own.
-5. `list-connections { status?, dnsHosting?, limit?, cursor? }` lists the
+1. `get-widget-setup` is read only. It returns what a developer needs to embed
+   the widget in their product (the install command, the server step that gets a
+   widget token and the browser snippet), so a customer can connect a domain. A
+   person starts the connection in the widget, never an agent.
+2. `list-connections { status?, dnsHosting?, limit?, cursor? }` lists the
    connected domains with their status (every application in the workspace when
    you use an API key). Each row carries `dnsHosting`, who runs the domain's DNS,
    and `dnsHosting: "hosted"` (or `moving`, or `any`) keeps only the domains
    CustomDomain™ runs. A page that was cut says `truncated: true`; call again
    with `nextCursor` as `cursor`.
+3. `check-connection-status { connectionId }` returns a `status` of `pending`,
+   `propagating`, `live` or `failed`. Stop when `connected` is `true`. A failed
+   connection says why in `errorCode`. `pending` has no deadline, and a `failed`
+   connection clears by itself if its records later resolve.
+4. A domain that is not live yet: `diagnose-connection` says record by record
+   what public DNS shows and what is missing. Once the person has fixed it,
+   `recheck-connection` runs the check now. `check-certificate-status` reads the
+   HTTPS certificate; certificates renew on their own.
+5. Run the workspace: `list-applications`, `get-application`,
+   `create-application`, `update-application`, `get-connect-target`,
+   `set-connect-target`, `mint-widget-token`, the API key tools
+   (`list-api-keys`, `create-api-key`, `revoke-api-key`), the webhook tools
+   (`list-webhooks`, `create-webhook`, `update-webhook`, `test-webhook`,
+   `delete-webhook`, `list-webhook-deliveries`), the member tools
+   (`list-members`, `invite-member`, `change-member-role`, `remove-member`),
+   and `read-audit-log`, `get-usage` and `get-analytics`. A tool that changes
+   something takes `dryRun` and `confirm`, except `recheck-connection`, which
+   takes `dryRun` and no `confirm`. Ask the person first, and send what they
+   agreed to as `confirm`.
 
-When a connect fails with `billing_required`, `check-billing-status` says why and
-where an owner fixes it.
+## Tools that run only over stdio
 
-Buying: `search-domain-availability` and `generate-domain-suggestions` work as
-read tools. `create-domain-order` exists, but ordering is off on the hosted
-service. `check-order-status` and `list-domain-orders` read orders. Email and
-forwarding: `add-email`, `forward-domain`. Moving a domain's nameservers to the
-application's DNS host: `migrate-nameservers` and `rollback-nameservers` (both ask
-the person first and send `confirm: true`), and `check-nameserver-status` to follow
-the move. With an agent token, the application's setting decides where the
-nameservers go: `target` and `nameservers` are refused, and it never resumes the
-move another application of the workspace has open. An agent may move nameservers
-only while the application offers it (**Change nameservers** in **Ways to connect** is on); with it off the call fails with
-`ns_not_offered` and changes nothing, and a person can turn it on in
-**Design → Web → Ways to connect**, or the platform can start the move with its API key. Each move an agent token
-starts, resumes or reverses is in the audit log as `agent.acted` under its grant. See
-[Domain maintenance (nameserver migration)](/docs/guides/nameserver-migration).
-
-## Re-apply and disconnect
-
-- `reapply-connection` rewrites a connection's records through the access
-  CustomDomain™ keeps for the domain: the stored grant of a **managed** connection,
-  a DNS zone CustomDomain™ hosts for it (`dnsHosting` `hosted` on
-  `list-connections`) or a connected provider account that keeps it. A connection
-  with none of these answers `409` (`conflict`), so check first, and repair it with
-  `find-saved-access` and `use-saved-access`, or have the person add the records
-  at their DNS provider or sign in again. `managed: false` does not mean a repair
-  needs the person at their DNS provider. With an agent token
-  each re-apply that reached a write is in the audit log as `agent.acted`. See
-  [Managed connections](/docs/connect-flow/managed-connections).
-- `disconnect-domain { connectionId, confirm }` removes any connection of the
-  application, managed or not. The domain stops being served and its certificate
-  and monitoring go away. DNS records are removed only where a kept grant wrote
-  them; anywhere else they stay at the provider and the user deletes them. It
-  answers `409 removal_in_progress` while another removal of the same connection
-  is running. The domain goes offline, so ask the person first and send the
-  domain they confirmed as `confirm`. Every caller must send it, and it is
-  compared with the connection's domain whatever the credential (an API key, a
-  client credentials token or an agent token): another domain answers
-  `409 confirmation_mismatch` and nothing is removed. The control plane
-  checks it before anything is removed.
-- Disconnecting needs the `domains:disconnect` scope, which is separate from
-  connecting. A grant approved before that scope existed does not carry it until
-  the person approves the agent again. See
-  [Removing a domain](/docs/connect-flow/offboarding).
+The server defines 19 more tools: searching for and buying a domain, connecting,
+re-applying, disconnecting and forwarding a domain, adding email records, looking
+up a provider, moving nameservers, and using a key the workspace keeps. They are
+off on the hosted server and run only when you run the server yourself over the
+`stdio` transport. The full list is in
+[Stdio only tools](/docs/mcp/overview#stdio-only-tools). To remove a domain,
+connect one on a person's behalf or move its nameservers, use the
+[console](/docs/connect-flow/offboarding) or the [API](/docs/api-reference).
 
 ## When a call fails
 
@@ -141,9 +105,7 @@ A failed call is an `isError` result with `success: false`, an `error` code and
 scope gets `insufficient_scope`, and a caller over its limit (5 calls a second,
 bursts of 20) gets `rate_limited` with `retryAfterSeconds`. With API keys the
 limit is per credential, so each key has its own; agent tokens share one per
-workspace. An `add-email` or `forward-domain` value of the wrong shape (an IP
-address where a hostname belongs, a DKIM selector with dots, more than one DMARC
-address) fails with `invalid_params`, whose message names the argument. A key or
+workspace. A bad argument fails with `invalid_params`, whose message names the argument. A key or
 token that is invalid, expired or revoked gets HTTP `401` with a
 `WWW-Authenticate` challenge, so the client knows to sign in again. See
 [What a call answers](/docs/mcp/overview#what-a-call-answers).

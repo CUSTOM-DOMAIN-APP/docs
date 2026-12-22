@@ -1,12 +1,14 @@
 ---
 title: AI agents
-description: "Let an AI agent find, connect and check domains."
-metaDescription: "Let an AI agent find, connect, check and diagnose domains through the hosted CustomDomain™ MCP server, with human-approved scopes and no DNS records as input."
+description: "Let an AI agent run your workspace and check your customers' domains."
+metaDescription: "Let an AI agent list, check and diagnose domain connections and run its workspace through the hosted CustomDomain™ MCP server, with human-approved scopes and no DNS records as input."
 ---
 
-An AI agent can do the domain work for you or for your users: look up where a
-domain's DNS lives, start a connection, follow it to live, and say why it is
-stuck. It works through the hosted CustomDomain™ MCP server, the same control
+An AI agent can do the workspace and domain work for you or for your users: list
+the connected domains, follow a connection to live, say why it is stuck, and run
+applications, keys, webhooks and members. Your customer connects a domain in the
+[widget](/docs/widget-sdk/installation-and-embed); the agent does not start a
+connection. It works through the hosted CustomDomain™ MCP server, the same control
 plane as the API behind a tool interface.
 
 The CustomDomain™ MCP server's only endpoint is `https://mcp.customdomain.ai/mcp`
@@ -21,8 +23,8 @@ The CustomDomain™ MCP server's only endpoint is `https://mcp.customdomain.ai/m
 ## When this fits
 
 - An agent you use (Claude Code, Claude Desktop, Codex, Cursor, VS Code, ChatGPT
-  or a custom MCP client) should connect and look after your domains.
-- Your product runs an agent that connects domains on your users' behalf.
+  or a custom MCP client) should look after your domains and your workspace.
+- Your product runs an agent that checks and repairs your users' domain connections.
 - A coding agent is writing your CustomDomain™ integration and needs the docs in
   a form it can read.
 
@@ -37,31 +39,26 @@ The CustomDomain™ MCP server's only endpoint is `https://mcp.customdomain.ai/m
 
 - **Access a person approves.** An agent signs in with OAuth (authorization code
   with PKCE), and a signed in owner of your workspace approves exactly which
-  scopes it gets (`domains:read`, `domains:connect`, `domains:disconnect`,
-  `domains:purchase`). The grant can be revoked at any time. An API key works too, but it carries the whole
+  scopes it gets (see [Scopes](/docs/mcp/overview#scopes)). The grant can be revoked at any time. An API key works too, but it carries the whole
   workspace's authority. See [Agent access](/docs/agents/overview).
 - **An agent token reads and does less than your key.** It is bound to one
   application. It never reads your customer's id, a key's name, customer number or
   sign-in session, or which of your members made a key, it cannot set a customer's
   email address or make a reconnect link, and what it changes in a domain's DNS (a
-  saved key's write, a re-apply, a nameserver move) is in the audit log under its
+  saved key's write, a re-apply, a nameserver move, on a server you run yourself) is in the audit log under its
   grant. The
   [list is on the agent access page](/docs/agents/overview#what-makes-it-safe).
 - **No tool takes DNS records.** Record values are computed on
   the server from vetted templates, which closes off prompt injection that ends
-  in an arbitrary DNS write. `connect-domain` returns the records to add and a link,
-  and `linkKind` says who opens it: the provider's one click page or, for an API key
-  or a client credentials token, a setup page for that one domain with whichever of
-  the [ways to connect](/docs/concepts/glossary#ways-to-connect) fits their provider
-  (a sign-in the user takes themselves, or the records to add), both for the user; an
-  agent token gets the console page, which needs a login to the workspace, and gives
-  the user the records. A setup page link opens the setup for that one domain, so
-  the agent sends it only to the person who owns the domain. The agent follows the connection until it is live.
-  An agent never starts a secure sign-in itself: a person is always there for that. Purchases through MCP are off on
-  the hosted service.
+  in an arbitrary DNS write. The hosted server lists 29 tools, and none of them starts a connection: your
+  customer does that in the widget, and the agent follows the connection until it is
+  live with `check-connection-status`, `diagnose-connection` and `recheck-connection`.
+  The tools that start a connection, buy a domain or move nameservers run only on a
+  server you run yourself over `stdio` ([Stdio only tools](/docs/mcp/overview#stdio-only-tools)).
+  Purchases through MCP are off on the hosted service.
 - **A skill that teaches the safe way.** The [agent skill](/docs/agents/skills)
   tells an agent to treat domain names and DNS values as data, to ask before
-  disconnecting, and never to purchase or write records.
+  a change that cannot be undone, and never to purchase or write records.
 - **Docs an agent can read.** [`/docs/llms.txt`](/docs/llms.txt) lists every page
   with a description, and every page is served as Markdown at its own URL plus
   `.md`.

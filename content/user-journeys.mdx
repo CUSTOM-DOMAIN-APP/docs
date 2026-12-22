@@ -50,28 +50,28 @@ The completeness map: every user-facing flow and the surface that implements it.
 
 ## AI agent journeys through MCP [#ai-agent-journeys-mcp]
 
-An agent drives domains through the [MCP server](/docs/mcp/overview), hosted at
-`https://mcp.customdomain.ai/mcp`, which wraps the same `/v1` API in tools an agent can call.
-A person approves what the agent may do first: see
-[Agent access](/docs/agents/overview).
+An agent runs a workspace through the [MCP server](/docs/mcp/overview), hosted at
+`https://mcp.customdomain.ai/mcp`, which wraps the same `/v1` API in the 29 tools the
+hosted server lists. A person approves what the agent may do first: see
+[Agent access](/docs/agents/overview). Your customer connects a domain in the widget; the
+agent does not start a connection. The tools that start one, buy a domain, forward it, add
+email or move nameservers run only on a server you run yourself over `stdio`
+([Stdio only tools](/docs/mcp/overview#stdio-only-tools)).
 
 | # | As an agent, I want to… | Tool |
 | --- | --- | --- |
-| M1 | Check if a domain is available and priced | `search-domain-availability` |
-| M2 | Suggest available domains from keywords | `generate-domain-suggestions` |
-| M3 | Register a domain (fail closed behind an authz callback; off on the hosted service) | `create-domain-order` → `check-order-status` |
-| M4 | Connect a domain the user already owns | `connect-domain` → `check-connection-status` |
-| M5 | See how a domain can be configured before acting | `discover-provider` |
-| M6 | Forward a domain to another URL (301) | `forward-domain` → `check-connection-status` |
-| M7 | Set up email (MX/SPF/DKIM/DMARC) for a domain | `add-email` → `check-connection-status` |
-| M8 | Re-apply a managed connection, or take any connection down (the person confirms the domain first, and the grant needs `domains:disconnect`) | `reapply-connection` / `disconnect-domain` |
-| M9 | See every connected domain and its status (page by page when the list is cut) | `list-connections` |
-| M10 | Check a domain's HTTPS certificate | `check-certificate-status` |
-| M11 | Find out why a domain is not live, then re-run the check after the fix | `diagnose-connection` → `recheck-connection` → `check-connection-status` |
-| M12 | Find out whether the workspace may connect new domains | `check-billing-status` |
-| M13 | List the domain purchases | `list-domain-orders` |
-| M14 | Move a domain's nameservers to the application's DNS host, follow the move, and move them back (the person confirms first) | `migrate-nameservers` → `check-nameserver-status` / `rollback-nameservers` |
-| M15 | Use a key the workspace already keeps instead of starting a new sign-in (the person confirms first, and the grant needs `domains:connect`) | `list-provider-accounts` / `find-saved-access` → `use-saved-access` → `check-connection-status` |
+| M1 | See every connected domain and its status (page by page when the list is cut) | `list-connections` |
+| M2 | Read one connection's status | `check-connection-status` |
+| M3 | Check a domain's HTTPS certificate | `check-certificate-status` |
+| M4 | Find out why a domain is not live, then re-run the check after the fix | `diagnose-connection` → `recheck-connection` → `check-connection-status` |
+| M5 | Get the widget install steps for an application | `get-widget-setup` |
+| M6 | Create and read applications, and change one (the person confirms first) | `list-applications` / `get-application` / `create-application` / `update-application` |
+| M7 | Read or change where an application's domains point (the person confirms first) | `get-connect-target` / `set-connect-target` |
+| M8 | Open the connect flow for a customer | `mint-widget-token` |
+| M9 | Manage API keys (the person confirms first) | `list-api-keys` / `create-api-key` / `revoke-api-key` |
+| M10 | Manage webhooks and read their deliveries (the person confirms first) | `list-webhooks` / `create-webhook` / `update-webhook` / `test-webhook` / `delete-webhook` / `list-webhook-deliveries` |
+| M11 | Manage the workspace's members (the person confirms first) | `list-members` / `invite-member` / `change-member-role` / `remove-member` |
+| M12 | Read the audit log, usage and analytics | `read-audit-log` / `get-usage` / `get-analytics` |
 {/* NEW TOOLS GO HERE: add one row per new tool directly above this line. This marker stays; the docs sync test reads the one in mcp/overview.mdx. */}
 
 ## Platform-operator journeys
