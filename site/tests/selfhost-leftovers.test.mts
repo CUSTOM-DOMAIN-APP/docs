@@ -24,6 +24,11 @@ test("changelog does not mention BROWSER_MANUAL_ASSIST", () => {
   assert.ok(!changelog.includes("BROWSER_MANUAL_ASSIST"));
 });
 
+test("changelog gives no operator instructions to self hosters", () => {
+  assert.ok(!changelog.includes("CHECKOUT_UI_MODE"));
+  assert.ok(!/run your own\s+deployment/.test(changelog));
+});
+
 const read = (rel: string) => readFileSync(path.join(CONTENT, rel), "utf8");
 
 test("no live page says managed DNS is rolling out gradually", () => {
