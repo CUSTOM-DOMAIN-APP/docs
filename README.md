@@ -69,8 +69,7 @@ curl -s https://api.customdomain.ai/v1/providers/census | head -c 200
 │   ├── mcp/              # the hosted MCP server for AI agents, and its domain tools
 │   ├── agents/           # delegated agent access: OAuth flow, grants, spend caps
 │   ├── security/         # roles and permissions, credential handling
-│   ├── billing/          # plans, quotas, checkout
-│   └── self-hosting/     # configuration for running the stack yourself
+│   └── billing/          # plans, quotas, checkout
 ├── site/                 # the Fumadocs + Next.js renderer; source.config.ts points at ../content
 ├── AGENTS.md             # the short version of this repo, for LLM tooling
 └── DEPLOYMENT.md         # how the container is built and when a change goes live

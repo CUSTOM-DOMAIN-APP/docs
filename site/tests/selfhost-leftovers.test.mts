@@ -23,3 +23,17 @@ test("changelog does not link to the removed self-hosted encryption keys anchor"
 test("changelog does not mention BROWSER_MANUAL_ASSIST", () => {
   assert.ok(!changelog.includes("BROWSER_MANUAL_ASSIST"));
 });
+
+const read = (rel: string) => readFileSync(path.join(CONTENT, rel), "utf8");
+
+test("no live page says managed DNS is rolling out gradually", () => {
+  for (const page of ["dns/managed-dns.mdx", "guides/nameserver-migration.mdx"]) {
+    assert.ok(!/rolling out/.test(read(page)), page);
+  }
+  assert.ok(read("guides/nameserver-migration.mdx").includes("not\navailable on the hosted service today"));
+});
+
+test("the README does not list a self-hosting folder", () => {
+  const readme = readFileSync(path.join(CONTENT, "../README.md"), "utf8");
+  assert.ok(!/self-hosting/.test(readme));
+});
