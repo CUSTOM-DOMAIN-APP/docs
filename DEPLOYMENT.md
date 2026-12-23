@@ -117,7 +117,7 @@ Each is a deliberate decision for a human, and none blocks a docs change.
    `infra/scripts/check-openapi-sync.sh --docs <path to this repo's site/openapi-v1.yaml>`
    compare the spec copies.
 
-   **State (2026-12-20):** the copy is the product's `main` at `c44cc43fd`,
+   **State (2026-12-23):** the copy is the product's `main` at `ac13dea59`,
    byte for byte. Less its five internal operations (the workspace default key
    routes plus createTenant, getTenant and getStats) it equals the served spec. A wording fix belongs in the product spec,
    never only here.
