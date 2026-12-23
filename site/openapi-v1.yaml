@@ -468,8 +468,8 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Rows per page, 1 to 200 (larger values are clamped). Without `limit` and `cursor` every row is returned in one answer; with either, a page holds 50 rows unless you set this.
-          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Rows per page, 1 to 1000 (larger values are clamped); 200 when you send no `limit`. Every call answers one page, and `next_cursor` is present while more rows remain.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
         - name: cursor
           in: query
           required: false
@@ -825,8 +825,8 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Rows per page, 1 to 200 (larger values are clamped). Without `limit` and `cursor` every row is returned in one answer; with either, a page holds 50 rows unless you set this.
-          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Rows per page, 1 to 1000 (larger values are clamped); 200 when you send no `limit`. Every call answers one page, and `next_cursor` is present while more rows remain.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
         - name: cursor
           in: query
           required: false
@@ -5730,8 +5730,35 @@ paths:
           description: Redirect to the provider's sign-in page
         '400':
           description: HTML error page; the link is invalid, expired or too old
+        '200':
+          description: HTML page that asks the person to confirm the sign-in before the browser is tied to it
         '403':
           description: HTML error page; the sign-in was opened in another browser
+    post:
+      operationId: oauthLaunchConfirm
+      summary: Sign-in confirmation (public; authenticated by the signed state)
+      tags: [Connections]
+      description: >-
+        The form on the page the launch answers when the workspace asks for a confirmed sign-in. It ties the sign-in to this browser and sends the person on to the provider. Open it only from that page.
+      security: []
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string }
+      responses:
+        '303':
+          description: Redirect to the provider
+        '400':
+          description: HTML error page; the link is invalid, expired or too old
+        '403':
+          description: HTML error page; the sign-in was not confirmed or was opened in another browser
   /connect/dc/callback:
     get:
       operationId: dcCallback
@@ -6462,7 +6489,8 @@ paths:
         (keys:manage): a member/viewer API key is rejected with 403. With a
         body naming `token_id` (the id returned when the token was minted),
         only that token is revoked and the others keep working; this answers
-        `501 not_enabled` until it is enabled for the workspace.
+        `501 not_enabled` until it is enforced for the workspace, so a token is
+        never reported revoked while it still works.
       security:
         - apiKey: []
         - managementKey: []
@@ -7752,8 +7780,8 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Rows per page, 1 to 200 (larger values are clamped). Without `limit` and `cursor` every row is returned in one answer; with either, a page holds 50 rows unless you set this.
-          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Rows per page, 1 to 1000 (larger values are clamped); 200 when you send no `limit`. Every call answers one page, and `next_cursor` is present while more rows remain.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
         - name: cursor
           in: query
           required: false
@@ -8566,8 +8594,35 @@ paths:
           description: HTML error page; the link is invalid, expired or too old
         '403':
           description: HTML error page; the install was opened in another browser
+        '200':
+          description: HTML page that asks the person to confirm the install before the browser is tied to it
         '503':
           description: HTML error page; sign-in is not set up
+    post:
+      operationId: buildsGitHubLaunchConfirm
+      summary: Install confirmation (public; authenticated by the state)
+      tags: [Hosting]
+      description: >-
+        The form on the page the install launch answers when the workspace asks for a confirmed sign-in. It ties the install to this browser and redirects to GitHub. Open it only from that page.
+      security: []
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string }
+      responses:
+        '303':
+          description: Redirect to the provider
+        '400':
+          description: HTML error page; the link is invalid, expired or too old
+        '403':
+          description: HTML error page; the sign-in was not confirmed or was opened in another browser
   /builds/github/installations:
     get:
       operationId: listBuildsGitHubInstallations
@@ -9537,6 +9592,67 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /billing/subscription:cancel:
+    post:
+      operationId: cancelBillingSubscription
+      summary: Cancel the plan at the end of the period already paid for
+      tags: [Billing]
+      description: >-
+        Sets the workspace's running subscription to end at the end of the
+        period already paid for: it keeps working until then, does not renew,
+        and nothing is refunded or charged now. Both body fields are optional
+        and go to the billing provider with the cancel. `reason` is one of
+        `customer_service`, `low_quality`, `missing_features`, `other`,
+        `switched_service`, `too_complex`, `too_expensive` or `unused`;
+        `comment` is free text up to 500 characters. Asking again while a
+        cancel is scheduled changes nothing and records no second audit entry.
+        A workspace without a running subscription gets `409`. Undo it with
+        `POST /billing/subscription:resume`. Requires `billing:manage`
+        (owners and admins).
+      security:
+        - apiKey: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, enum: [customer_service, low_quality, missing_features, other, switched_service, too_complex, too_expensive, unused] }
+                comment: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: The new billing status (`cancel_at_period_end` is true)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingStatus' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /billing/subscription:resume:
+    post:
+      operationId: resumeBillingSubscription
+      summary: Take back a cancel scheduled for the period end
+      tags: [Billing]
+      description: >-
+        Takes back a cancel set with `POST /billing/subscription:cancel`, so
+        the plan renews as before and nothing is charged now. Asking with no
+        cancel scheduled changes nothing. Takes no body. Requires
+        `billing:manage` (owners and admins).
+      security:
+        - apiKey: []
+      responses:
+        '200':
+          description: The new billing status (`cancel_at_period_end` is false)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingStatus' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /billing/promotion-code:
     post:
       operationId: applyBillingPromotionCode
@@ -10044,8 +10160,8 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Rows per page, 1 to 200 (larger values are clamped). Without `limit` and `cursor` every row is returned in one answer; with either, a page holds 50 rows unless you set this.
-          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Rows per page, 1 to 1000 (larger values are clamped); 200 when you send no `limit`. Every call answers one page, and `next_cursor` is present while more rows remain.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
         - name: cursor
           in: query
           required: false
@@ -11743,11 +11859,16 @@ paths:
         of the dahlia release train (the billing guide names the exact version),
         so mount it with a Stripe.js of that train. Authorizing now and
         capturing after registration works the same in both. The response's
-        `ui_mode` says what was really created (`embedded` or `elements`; a
-        domain payment has no redirect flow, so it is never `hosted`): an
-        `elements` request answers `embedded` when the billing provider could not create an
-        Elements session, so read it before mounting anything. Any other
-        `ui_mode`, `hosted` included, is a 400.
+        `ui_mode` says what was really created (`embedded`, `elements` or
+        `hosted`): an `elements` request answers `embedded` when the billing
+        provider could not create an Elements session, so read it before
+        mounting anything. `hosted` is the redirect to the payment page of the
+        billing provider: the session carries `url` and an empty `client_secret`, so
+        a caller that cannot mount the payment form (the widget's locked frame)
+        never holds a secret; `return_url` is where the buyer lands after paying
+        or backing out, and the domain is registered the same way, by the
+        provider's webhook or `POST /v1/registrar/fulfill`. Any other
+        `ui_mode` is a 400.
 
 
         **Retrying safely.** Send an `Idempotency-Key` where the workspace has
@@ -11776,10 +11897,10 @@ paths:
                     email: { type: string, format: email }
                     country: { type: string, description: ISO 3166-1 alpha-2. }
                 return_url: { type: string, format: uri }
-                ui_mode: { type: string, enum: [embedded, elements], default: embedded, description: 'How the payment is shown. Leave it out (or send null or an empty string) for embedded: a domain payment has no redirect flow. Never send `hosted`.' }
+                ui_mode: { type: string, enum: [embedded, elements, hosted], default: embedded, description: 'How the payment is shown. Leave it out (or send null or an empty string) for embedded. `hosted` is the redirect to the payment page of the billing provider: the answer carries `url` and an empty `client_secret`, and `return_url` is where the buyer lands.' }
       responses:
         '200':
-          description: Checkout session (embedded or elements). A replay of the same key answers the same session.
+          description: Checkout session (embedded, elements or hosted). A replay of the same key answers the same session.
           headers:
             Idempotency-Replayed:
               description: 'Set to `true` when this is the stored answer of an earlier request with the same key.'
@@ -13733,6 +13854,7 @@ components:
         - registrar_unconfirmed
         - registration_failed
         - removal_in_progress
+        - reserved_hostname
         - restore_window_closed
         - route53_access_denied
         - route53_external_id_mismatch
@@ -13783,6 +13905,7 @@ components:
         - write_in_progress
         - www_redirect_apex_only
         - zone_host_unsupported
+        - zone_not_delegated
         - zone_not_reached
     FulfillmentInProgressError:
       description: >-
@@ -17563,16 +17686,16 @@ components:
         message: { type: string }
     CheckoutSession:
       type: object
-      description: A checkout session for the embedded or elements payment form.
+      description: A checkout session for the embedded or elements payment form, or the hosted payment page.
       required: [id]
       properties:
         id: { type: string, examples: [cs_test_123] }
-        url: { type: string, format: uri, description: hosted checkout URL (unused for embedded and elements sessions). }
+        url: { type: string, format: uri, description: hosted checkout URL (set for a hosted session only; embedded and elements sessions carry client_secret instead). }
         client_secret: { type: string, description: mount the embedded checkout or the elements checkout with this. }
         ui_mode:
           type: string
-          enum: [embedded, elements]
-          description: How the session was really created. An `elements` request answers `embedded` when the billing provider could not create an Elements session. A domain payment has no redirect flow, so it is never `hosted`.
+          enum: [embedded, elements, hosted]
+          description: How the session was really created. An `elements` request answers `embedded` when the billing provider could not create an Elements session. `hosted` is the redirect to the payment page of the billing provider; the session then carries `url` and an empty `client_secret`.
     SellOrderView:
       type: object
       description: >-

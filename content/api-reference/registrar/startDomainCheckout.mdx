@@ -28,11 +28,16 @@ _openapi:
           version of the dahlia release train (the billing guide names the exact
           version), so mount it with a Stripe.js of that train. Authorizing now
           and capturing after registration works the same in both. The
-          response's `ui_mode` says what was really created (`embedded` or
-          `elements`; a domain payment has no redirect flow, so it is never
-          `hosted`): an `elements` request answers `embedded` when the billing
-          provider could not create an Elements session, so read it before
-          mounting anything. Any other `ui_mode`, `hosted` included, is a 400.
+          response's `ui_mode` says what was really created (`embedded`,
+          `elements` or `hosted`): an `elements` request answers `embedded` when
+          the billing provider could not create an Elements session, so read it
+          before mounting anything. `hosted` is the redirect to the payment page
+          of the billing provider: the session carries `url` and an empty
+          `client_secret`, so a caller that cannot mount the payment form (the
+          widget's locked frame) never holds a secret; `return_url` is where the
+          buyer lands after paying or backing out, and the domain is registered
+          the same way, by the provider's webhook or `POST
+          /v1/registrar/fulfill`. Any other `ui_mode` is a 400.
 
 
           **Retrying safely.** Send an `Idempotency-Key` where the workspace has
