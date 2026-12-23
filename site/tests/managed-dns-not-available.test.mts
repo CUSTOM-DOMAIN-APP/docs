@@ -29,6 +29,12 @@ test("the pages that list the ways to connect say DNS hosting is not available",
   }
 });
 
+test("the buying page says buying is not available and never that it is live", () => {
+  const src = readFileSync(path.join(CONTENT, "sell/buying-a-domain.mdx"), "utf8");
+  assert.equal(firstBodyLine(src), LINE);
+  assert.ok(!/Buying is live/i.test(src));
+});
+
 /** The first line after the front matter. */
 function firstBodyLine(src: string): string {
   const end = src.indexOf("\n---\n", 4);
