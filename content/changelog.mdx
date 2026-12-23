@@ -17,6 +17,13 @@ application to a dated API version.
 
 ## Notable milestones
 
+- **December 23, 2026: four API lists always answer in pages.** `GET /v1/applications`, `GET /v1/members`,
+  `GET /v1/webhooks` and `GET /v1/ssl` now return up to 200 rows when you send no `limit`, where they used
+  to return every row at once. Send `limit` (up to 1000) for a larger page, and follow `next_cursor` until it is
+  absent to read everything. A list of 200 rows or fewer needs no change.
+- **December 23, 2026: cancel and resume a plan by API.** `POST /v1/billing/subscription:cancel` ends the plan at the
+  end of the period already paid for, and `POST /v1/billing/subscription:resume` takes that back. See the
+  [API reference](/docs/api-reference).
 - **December 17, 2026: four more providers connect automatically.** Amazon Lightsail DNS connects with an IAM access
   key. Poweradmin, Technitium DNS Server and any DNS server that accepts signed dynamic updates (RFC 2136, such as BIND
   or Knot) connect with an API key, an API token or a TSIG key. Those three run on your own server, which must be
