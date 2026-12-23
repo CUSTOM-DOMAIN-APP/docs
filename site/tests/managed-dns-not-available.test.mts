@@ -22,6 +22,13 @@ const PAGES = [
   "api-reference/managed-dns/startManagedDNS.mdx",
 ];
 
+test("the pages that list the ways to connect say DNS hosting is not available", () => {
+  for (const page of ["faq.mdx", "dns/providers.mdx", "connect-flow/overview.mdx", "concepts/glossary.mdx"]) {
+    const src = readFileSync(path.join(CONTENT, page), "utf8").replace(/\s+/g, " ");
+    assert.match(src, /not available on the hosted service today/i, page);
+  }
+});
+
 /** The first line after the front matter. */
 function firstBodyLine(src: string): string {
   const end = src.indexOf("\n---\n", 4);
