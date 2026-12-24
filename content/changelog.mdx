@@ -17,6 +17,13 @@ application to a dated API version.
 
 ## Notable milestones
 
+- **December 24, 2026: `GET /v1/ssl` lists certificates by `id`.** Certificates now come highest `id` first, an order a
+  renewal never changes, so a certificate that renews while you read the pages is no longer skipped or repeated. It was
+  newest update first before: sort on `updated_at` yourself if you need that order, and start any list you were in
+  the middle of again from the first page.
+- **December 24, 2026: agent approval offers only what can be approved.** While domain buying is off, the page where
+  you approve an agent no longer offers **Buy domains**, and an approval that would hold nothing else has only
+  **Deny**. See [Approve an agent](/docs/api-reference/agents/approveAgent).
 - **December 23, 2026: four API lists always answer in pages.** `GET /v1/applications`, `GET /v1/members`,
   `GET /v1/webhooks` and `GET /v1/ssl` now return up to 200 rows when you send no `limit`, where they used
   to return every row at once. Send `limit` (up to 1000) for a larger page, and follow `next_cursor` until it is
@@ -380,18 +387,6 @@ application to a dated API version.
   `whiteLabel.screens.disable: ["congratulations"]` now fires `onSuccess` for each domain before the widget moves on
   or closes, and that close is no longer counted as abandoned. The `screens.disable` names are now listed in the
   [widget reference](/docs/widget-sdk/reference).
-- **November 1, 2026: stored secrets can be bound to their workspace and record, and the encryption key can be rotated.**
-  The control plane can now seal provider keys, sign-in grants, MCP sign-in client secrets, webhook signing secrets and
-  SMTP passwords in a v2 format: the value is tied to its workspace and record, so a copy of it placed in another
-  workspace's record does not open, and it names the key it was sealed under, so a key can be added, made current and
-  retired without a gap. With none of the new settings set, the control plane writes and reads exactly what it did
-  before: `GRANT_ENCRYPTION_KEY` works as before and `GRANT_ENCRYPTION_WRITE` defaults to the old format (it only
-  counts, at start, how many stored secrets are in each format). The new settings `GRANT_ENCRYPTION_KEYS`,
-  `GRANT_ENCRYPTION_WRITE`, `GRANT_ENCRYPTION_READ_V1` and `WEBHOOK_ENCRYPTION_KEYS` take effect only when you set
-  them, and a combination that cannot work is refused at start instead of guessed: a key list with no
-  `GRANT_ENCRYPTION_KEY` must also set `GRANT_ENCRYPTION_WRITE=v2`, and a valid list beside an unusable
-  `GRANT_ENCRYPTION_KEY` stops the start. A `credctl` tool in the control plane image
-  (`status`, `verify`, `rewrap`) moves stored secrets between formats and keys and checks them.
 - **November 1, 2026: a domain has a Settings tab, and its Edge tab is called Serving.** A domain's page now has
   seven tabs: Overview, DNS, Certificate, Serving, Traffic, History and Settings. **Settings** gathers who the domain
   is for (the client or customer name), the www redirect of a root domain, forwarding and **Remove this domain**, one
@@ -1460,9 +1455,7 @@ application to a dated API version.
   Porkbun", and Akamai Cloud (Linode) and DigitalOcean through sign-in.
   OVHcloud's consent page per region (Europe, Canada, US) is there for
   deployments that register OVHcloud applications; the hosted service has
-  not. Deployments can keep a sign-in as an encrypted grant
-  (`OAUTH_MANAGED_PROVIDERS`) so the connection stays managed and can be
-  re-applied.
+  not.
 - **Route 53 without access keys.** A customer can create a limited IAM role in
   their own AWS account from our template instead of pasting an access key.
 - **Seven new API key rails.** United Domains, Epik, NameBright, ALL-INKL.COM,
@@ -1638,8 +1631,7 @@ application to a dated API version.
   `_dck1.customdomain.ai`) and a conformance CI gate keeps the catalog valid.
   Providers that mirror the public template registry serve the catalog today
   (measured 2026-07-28: NameSilo and Glauca Digital serve all 18 templates,
-  Domain Chief 16 of 18), and the rail is offered per-provider via the
-  `DC_SYNC_PROVIDERS` allowlist. Providers that hand-curate their template sets
+  Domain Chief 16 of 18), and the rail is offered per provider. Providers that hand-curate their template sets
   (GoDaddy, IONOS, Cloudflare) require direct onboarding, which has not
   completed. For domains hosted there the widget offers the API-key and manual
   paths, plus one-click OAuth where the provider runs an OAuth rail (Cloudflare
