@@ -14,8 +14,8 @@ The formats are listed in [DNS providers](/docs/dns/providers#using-a-provider-t
 Some ways need no key at all, where a provider offers them.
 They are signing in with the provider, approving access at the provider, one-click setup, or a Route 53 access role (see [DNS providers](/docs/dns/providers)).
 Two more ways need no pasted key either.
-[Secure sign-in](/docs/guides/secure-sign-in), offered to selected workspaces for now, has your customer sign in to the provider in a secure window.
-Where the provider allows it, our software makes the key itself, as it does at [GoDaddy](#godaddy) and [Namecheap](#namecheap).
+[Secure sign-in](/docs/guides/secure-sign-in) has your customer sign in to the provider in a secure window.
+Where the provider allows it, our software makes the key itself, as it does at [Namecheap](#namecheap).
 [DNS hosting](/docs/dns/managed-dns) asks the domain's owner to change one setting where the domain was bought: its nameservers.
 It writes every record after that, with no key.
 An API key is the fourth of the [six ways](/docs/concepts/glossary#ways-to-connect) to connect, and this page is about it.
@@ -165,19 +165,20 @@ It shows the account's email address, or its sign-in name when the account has n
 
 ## GoDaddy
 
-GoDaddy offers no OAuth sign-in to third parties, and has not onboarded our one-click templates (Domain Connect).
-So there is no "Sign in with GoDaddy" of the usual kind.
-Four ways in run today.
+Your customer can sign in with GoDaddy, or you can use a token, a secure sign-in or the records by hand.
 The console and the widget show the ones that fit the domain, the recommended one first:
 
-- **Secure sign-in.** Your customer signs in to GoDaddy in a temporary browser.
+- **Sign in with GoDaddy.** Your customer signs in at GoDaddy and approves the DNS change, with nothing to paste.
+  The sign-in is used once and not kept.
+  It is new, so read `rails.oauth` on the domain check: `available` says whether it runs for a domain.
+- **Secure sign-in.** It runs only where GoDaddy's own sign-in does not. Your customer signs in to GoDaddy in a temporary browser.
   They enter the code GoDaddy texts when the token is made.
   Our software makes a Personal Access Token on GoDaddy's developer page, and CustomDomain™ checks it and keeps it.
   The domain then connects through GoDaddy's API.
   If no token can be made, the same session edits the domain's DNS page.
   A change that only adds records goes ahead by itself.
   One that replaces or removes a record waits for your customer's approval.
-  It is offered to selected workspaces, and the domain check says whether it runs for a domain (`rails.cloud_browser`).
+  The domain check says whether it runs for a domain (`rails.cloud_browser`).
   See [Secure sign-in](/docs/guides/secure-sign-in#lasting-api-keys).
 - **A token you make yourself.** GoDaddy's API documentation grants domain management access to any account that holds at least one domain.
   An account on a plan with management access gets it too.
@@ -237,7 +238,7 @@ The console and the widget show the ones that fit the domain, the recommended on
   For an account that does not qualify, the same session edits the domain's DNS page.
   An added record goes ahead by itself, and a replaced or removed one waits for your customer's approval.
   A domain whose DNS is somewhere else ends the session with a message saying so.
-  It is offered to selected workspaces, and the domain check says whether it runs for a domain (`rails.cloud_browser`).
+  The domain check says whether it runs for a domain (`rails.cloud_browser`).
   See [Secure sign-in](/docs/guides/secure-sign-in#lasting-api-keys).
 - **An API key you make yourself.** Namecheap only turns the API on for some accounts.
   The account needs **20 or more domains**, a **balance of $50** or more, or **$50 spent in the last 2 years**.

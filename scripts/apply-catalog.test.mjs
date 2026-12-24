@@ -60,6 +60,17 @@ test("coverage adds the automatic count once the generator writes it, and prefer
   f.counts.providers_recognized = 341;
   f.counts.providers_automatic = 80;
   assert.match(coverageBlock(f), /\| DNS and registrar providers \| 341 recognized, 80 with automatic setup \|/);
+  assert.doesNotMatch(coverageBlock(f), /sign in/);
+});
+
+test("the sign in count prints in the coverage row and inline once the generator writes it", () => {
+  const f = facts();
+  const md = "{/* catalog:providers-sign-in */}7{/* /catalog:providers-sign-in */} of them";
+  assert.equal(applyBlocks(md, f, null), md, "without the count the text stays");
+  Object.assign(f.counts, { providers_recognized: 345, providers_sign_in: 236, providers_automatic: 80 });
+  assert.match(coverageBlock(f), /\| 345 recognized, 236 with a sign in, 80 with automatic setup \|/);
+  assert.match(coverageBlock(f), /is offered a sign in and pastes nothing/);
+  assert.equal(applyBlocks(md, f, null), "{/* catalog:providers-sign-in */}236{/* /catalog:providers-sign-in */} of them");
 });
 
 test("the recognized count prints inline", () => {
