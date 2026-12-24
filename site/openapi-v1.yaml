@@ -995,7 +995,7 @@ paths:
       description: >-
         An owner asks to delete the workspace. Nothing is removed at once: the workspace enters a 14 day hold in which
         its domains keep working, the owners are told by email, and it can be restored (`POST /workspace:restore`).
-        After the 14 days it is closed and its data is archived. The call needs the `org:delete` permission (owners
+        After the 14 days it is closed. The call needs the `org:delete` permission (owners
         only), the workspace name typed in `confirm`, and a recent sign in: it is made by the console on behalf of a
         person who signed in within the last 10 minutes, so a bare API key gets `403 reauth_required`. Not for agent
         tokens or the workspace default key. Answers 404 where the feature is not enabled.
@@ -10153,6 +10153,9 @@ paths:
     get:
       operationId: listCertificates
       summary: List the certificates tracked for the caller's application
+      description: >-
+        Certificates come in order of their `id`, highest first, which a renewal never changes, so a certificate that
+        renews while you read the pages is neither skipped nor repeated. The order is not the time of the last update.
       tags: [Serving and HTTPS]
       security:
         - widgetJWT: []
@@ -12312,7 +12315,9 @@ paths:
         whether that destination is a known assistant's own (`verified`,
         `verified_as`) or the person's own computer (`local`), whether the name
         imitates a brand it does not belong to (`imitates`; such a request cannot
-        be approved), how the client identified itself, and the scopes asked for.
+        be approved), how the client identified itself, and the scopes offered for
+        approval (what the agent asked for, less `domains:purchase` while domain
+        buying is off).
         The unguessable request id is the capability: it needs no other
         credential and reveals only this.
       security: []
@@ -12381,7 +12386,9 @@ paths:
         of the workspace. An agent whose code goes to an unverified host needs
         `acknowledged_unverified: true`, and one whose name imitates a brand is
         refused (`403`). `domains:purchase` also needs a `spend_cap_cents` and a
-        saved card. Persistent access is the default; `persist: false` ends it
+        saved card. While domain buying is off, an approved `domains:purchase` is
+        left out of the grant, with its spend cap, and the missing cap and card checks
+        do not apply to it; if nothing else is approved the call is refused (`400`). Persistent access is the default; `persist: false` ends it
         after `expires_days`. The authorization code is single use and is
         exchanged at `POST /oauth/agent/token`.
       security:
@@ -18489,7 +18496,7 @@ components:
         client_id: { type: string }
         client_name: { type: string }
         redirect_uri: { type: string, description: Where the authorization code goes if the person approves. }
-        scopes: { type: array, items: { $ref: '#/components/schemas/AgentScope' }, description: What the agent asked for. }
+        scopes: { type: array, items: { $ref: '#/components/schemas/AgentScope' }, description: "The scopes offered for approval: what the agent asked for, less `domains:purchase` while domain buying is off." }
         state: { type: string, description: "The agent's own state value, echoed back to it." }
         issuer: { type: string, description: "The authorization server's issuer identifier. Add it as `iss` when Deny sends the browser back with `error=access_denied` (RFC 9207); the approval's `redirect_uri` already carries it." }
         redirect_host: { type: string, description: "The host of `redirect_uri`. The client cannot choose it freely the way it chooses its name, so show it." }
@@ -18523,7 +18530,7 @@ components:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/AgentScope' }
-          description: What is approved, a subset of what the agent asked for.
+          description: What is approved, a subset of what the agent asked for. While domain buying is off, `domains:purchase` is left out of the grant, and an approval that holds nothing else is refused (`400`).
         can_purchase: { type: boolean, deprecated: true, description: "Ignored. Purchase is allowed exactly when `domains:purchase` is among the scopes." }
         spend_cap_cents:
           type: integer
@@ -18531,7 +18538,8 @@ components:
           description: >-
             The monthly spend cap in US cents. Required, and above 0, with
             `domains:purchase`, which also needs a saved card (`409` without
-            one).
+            one). While domain buying is off, `domains:purchase` and this cap are
+            left out of the grant, so neither is required.
         persist: { type: boolean, default: true, description: "True (the default) keeps the access until it is revoked. False ends it after `expires_days`." }
         expires_days: { type: integer, minimum: 0, default: 30, description: "With `persist: false`, days until the grant expires." }
         acknowledged_unverified:
