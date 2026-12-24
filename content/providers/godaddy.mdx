@@ -1,18 +1,17 @@
 ---
 title: "Connect a GoDaddy domain"
-description: "Connect a GoDaddy domain with an API token."
-metaDescription: "Put a custom domain from GoDaddy on your app with automatic HTTPS. Automatic (API token) setup, the exact DNS records, and how to verify it went live."
+description: "Connect a GoDaddy domain by signing in at GoDaddy."
+metaDescription: "Put a custom domain from GoDaddy on your app with automatic HTTPS. Sign in with GoDaddy or use a token, the exact DNS records, and how to verify it went live."
 ---
 
-**Setup type: Automatic (API token).** You paste a scoped GoDaddy API token once and the app writes the records for you; nothing to copy by hand.
+**Setup type: One-click (OAuth).** You sign in to GoDaddy in a popup and approve the change. No records to copy; no password is shared with the app.
 
-GoDaddy connects with a scoped access token you generate once, and CustomDomain™ writes the records for you. GoDaddy speaks the Domain Connect standard, but it has not onboarded our one-click templates yet, so a token (or adding the records by hand) is the way in today.
+GoDaddy has a sign-in of its own that can approve a DNS change, so your customer signs in at GoDaddy and has nothing to paste. The sign-in is new. Where it is not offered for a domain, a scoped access token or adding the records by hand works too.
 
 ## What you'll need
 
 - A domain whose DNS is managed at GoDaddy.
 - Access to your app's CustomDomain™ dashboard (it shows the exact target for your account).
-- A scoped GoDaddy API token (see below).
 
 ## The records
 
@@ -20,14 +19,16 @@ CustomDomain™ gives you the authoritative records for **your** account in the 
 
 ## Setting it up on GoDaddy
 
-1. Create a Personal Access Token on GoDaddy's [Personal Access Token page](https://developer.godaddy.com/en/personal-access-token), with only `domains.domain:read` and `domains.dns:update` and a short expiration.
-2. Paste it into the console's connect flow, under **API key**. (The widget doesn't take provider keys from your customers; it shows them the records to add by hand.)
-3. CustomDomain™ writes the records for you and verifies them.
+1. Enter the domain in the connect flow (the console, or the widget inside the product you're connecting to). It detects GoDaddy and offers to sign in with GoDaddy.
+2. Sign in at GoDaddy and approve the DNS change.
+3. The records apply automatically, and the app checks them. If the sign-in does not finish, the app shows the exact records to add and checks them for you.
+
+To use a token instead, create a Personal Access Token on GoDaddy's [Personal Access Token page](https://developer.godaddy.com/en/personal-access-token) and paste it into the console's connect flow, under **API key**. The widget doesn't take provider keys from your customers.
 
 ## GoDaddy specifics
 
-- Use a Personal Access Token (a `gd_pat_...` key) from developer.godaddy.com. Any GoDaddy account that holds a domain can create one. Older key and secret pairs still work, but GoDaddy has deprecated them for the Domains API.
-- One-click setup (Domain Connect) is waiting on GoDaddy to onboard our templates (none of our 18 served on 2026-09-28), and GoDaddy offers no sign-in to third parties.
+- The sign-in is used once and not kept.
+- For a token, use a Personal Access Token (a `gd_pat_...` key) from developer.godaddy.com. Any GoDaddy account that holds a domain can create one. Older key and secret pairs still work, but GoDaddy has deprecated them for the Domains API.
 - GoDaddy has no ALIAS or ANAME record, so a root domain needs A records; or connect `www` instead.
 
 ## How you know it worked
@@ -42,7 +43,7 @@ On developer.godaddy.com, create a Personal Access Token with only `domains.doma
 
 ### Can I avoid the token entirely?
 
-Not with one click yet: GoDaddy has not onboarded our Domain Connect templates and offers no sign-in to third parties. You can add the records by hand in GoDaddy's DNS panel instead; the app shows them and verifies them.
+Yes. Sign in with GoDaddy where the connect flow offers it, or add the records by hand in GoDaddy's DNS panel; the app shows them and verifies them.
 
 ## Related
 

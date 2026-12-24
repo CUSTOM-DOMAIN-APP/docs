@@ -7,7 +7,7 @@
  *   plans-table      the table of what each plan includes (content/billing/plans-and-quotas.mdx)
  *   console-links    the "Open in console" links of a page, one per console screen the catalog gives it (added after the
  *                    page's front matter when the page has none; a link the page already makes by hand is not repeated)
- *   providers-floor, mcp-tools, mcp-tools-word   a count printed inline
+ *   providers-floor, providers-recognized, providers-sign-in, mcp-tools, mcp-tools-word   a count printed inline
  *   coverage         the coverage table of the plans page: the active provider count always, and the top-level domain and
  *                    country figures only once catalog-facts.json carries a `coverage` block (written by the product
  *                    repository's generator after its coverage test passes; never typed here)
@@ -57,8 +57,8 @@ const fmt = (n) => Number(n).toLocaleString("en-US");
 
 /**
  * The coverage table and its notes. Every figure comes from catalog-facts.json: the providers recognized by name always
- * (counts.providers_recognized, or counts.providers from a generator that does not write it yet), the providers with
- * automatic setup when the generator writes counts.providers_automatic (it is measured from GET /v1/providers),
+ * (counts.providers_recognized, or counts.providers from a generator that does not write it yet), the providers
+ * that offer a sign in (counts.providers_sign_in) and those with automatic setup when the generator writes counts.providers_automatic (it is measured from GET /v1/providers),
  * coverage.tlds.root_zone, coverage.tlds.registrar_lookup and coverage.countries_and_territories.country_code_tlds when the
  * product repository's generator has written them. A figure that is not in the file is not printed (no row, no note).
  */
@@ -83,12 +83,13 @@ export function coverageBlock(facts) {
     );
   }
   const recognized = facts.counts.providers_recognized ?? facts.counts.providers;
+  const signIn = facts.counts.providers_sign_in;
   const automatic = facts.counts.providers_automatic;
   rows.push(
-    `| DNS and registrar providers | ${fmt(recognized)} recognized${Number.isFinite(automatic) ? `, ${fmt(automatic)} with automatic setup` : ""} |`,
+    `| DNS and registrar providers | ${fmt(recognized)} recognized${Number.isFinite(signIn) ? `, ${fmt(signIn)} with a sign in` : ""}${Number.isFinite(automatic) ? `, ${fmt(automatic)} with automatic setup` : ""} |`,
   );
   notes.push(
-    "Recognized means named by CustomDomain™ from a domain's name servers or chosen by name in the connect flow. The live list of providers with automatic setup is at `GET https://api.customdomain.ai/v1/providers`.",
+    `Recognized means named by CustomDomain™ from a domain's name servers or chosen by name in the connect flow. ${Number.isFinite(signIn) ? "With a sign in means your customer is offered a sign in and pastes nothing; the [provider list](https://customdomain.ai/dns-providers) shows the way in at each. " : ""}The live list of providers with automatic setup is at \`GET https://api.customdomain.ai/v1/providers\`.`,
   );
   const lines = ["| Coverage | Every plan |", "| --- | --- |", ...rows];
   if (notes.length) lines.push("", ...notes.flatMap((n, i) => (i ? ["", n] : [n])));
@@ -111,6 +112,7 @@ function inline(facts, name) {
   const c = facts.counts;
   if (name === "providers-floor") return String(c.providers_floor);
   if (name === "providers-recognized") return fmt(c.providers_recognized ?? c.providers);
+  if (name === "providers-sign-in" && Number.isFinite(c.providers_sign_in)) return fmt(c.providers_sign_in);
   if (name === "mcp-tools") return String(c.mcp_tools);
   if (name === "mcp-tools-word") return numberWord(c.mcp_tools).replace(/^./, (x) => x.toUpperCase());
   return null;
@@ -123,13 +125,13 @@ const ROUTES = /<OpenInConsole[^>]*\sto="([^"]+)"/g;
 export function applyBlocks(text, facts, slug) {
   let out = text;
   const isMdx = slug !== null;
-  for (const name of ["plans-table", "coverage", "providers-floor", "providers-recognized", "mcp-tools", "mcp-tools-word"]) {
+  for (const name of ["plans-table", "coverage", "providers-floor", "providers-recognized", "providers-sign-in", "mcp-tools", "mcp-tools-word"]) {
     out = out.replace(BLOCK(name), (whole, _body) => {
       const open = whole.match(new RegExp(`^${OPEN} catalog:${name} ${CLOSE}`))[0];
       const close = whole.match(new RegExp(`${OPEN} /catalog:${name} ${CLOSE}$`))[0];
       if (name === "plans-table") return `${open}\n\n${plansTable(facts)}\n\n${close}`;
       if (name === "coverage") return `${open}\n\n${coverageBlock(facts)}\n\n${close}`;
-      return `${open}${inline(facts, name)}${close}`;
+      return `${open}${inline(facts, name) ?? _body}${close}`; // a count the facts do not hold keeps the text it had
     });
   }
   if (isMdx) {

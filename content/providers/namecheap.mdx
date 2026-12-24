@@ -1,12 +1,12 @@
 ---
 title: "Connect a Namecheap domain"
-description: "Connect a Namecheap domain by adding its records."
-metaDescription: "Connect a Namecheap domain: add the exact records in Advanced DNS (the default), use an API key if your account qualifies, and check the domain is live."
+description: "Connect a Namecheap domain with a secure sign-in."
+metaDescription: "Connect a Namecheap domain: sign in to Namecheap in a secure window, use an API key if your account qualifies, or add the records yourself, and check the domain is live."
 ---
 
-**Setup type: Guided manual.** Namecheap's API is open only to some accounts and replaces the whole zone on each write, so by default you add the records in the Namecheap DNS panel yourself. The app shows the exact values and verifies them for you.
+**Setup type: Secure sign-in.** You sign in to Namecheap in a secure window and the records are added for you. Nothing to copy or paste.
 
-Namecheap connects via the guided-manual path by default: CustomDomain™ shows the exact records and you add them in Namecheap's Advanced DNS panel, then it verifies. Namecheap does have an API, but its shape makes copy-paste the safer default.
+A Namecheap domain connects with a secure sign-in: your customer signs in to Namecheap in a secure window and the records are added for them, with no API access needed. If your account qualifies for Namecheap's API, a key works too, and so does adding the records by hand.
 
 ## What you'll need
 
@@ -19,17 +19,18 @@ CustomDomain™ gives you the authoritative records for **your** account in the 
 
 ## Setting it up on Namecheap
 
-1. Open your Namecheap DNS panel ([here](https://ap.www.namecheap.com/domains/list/)).
-2. Add the exact records the dashboard shows, usually one `CNAME` (or `A` records if you are connecting the apex).
-3. Come back; CustomDomain™ polls DNS and marks the domain live once records resolve.
+1. Enter the domain in the connect flow (the console, or the widget inside the product you're connecting to). It detects Namecheap and offers **Secure sign-in**.
+2. Sign in to Namecheap in the window that opens, with a code if Namecheap asks for one. A change that replaces or removes a record waits for your approval.
+3. The app checks the records and the domain goes live. If the sign-in does not finish, the app shows the exact records to add and checks them for you. See [Secure sign-in](/docs/guides/secure-sign-in).
+
+To add the records yourself, open your [Namecheap DNS panel](https://ap.www.namecheap.com/domains/list/) and add the exact records the dashboard shows.
 
 ## Namecheap specifics
 
-- Namecheap's DNS API is a full-zone `setHosts` replace, it overwrites the whole record set rather than adding one record, and it is IP-allowlisted, so the guided-manual path is the default to avoid clobbering existing records.
-- Add the records under Domain List > Manage > Advanced DNS.
+- By hand, add the records under Domain List > Manage > Advanced DNS.
 - For accounts that qualify (20 or more domains, a $50 balance, or $50 spent in the last 2 years), an API key works too: switch API access on, whitelist `100.48.24.176`, and paste the key in the console's connect flow. The adapter reads the zone and writes it back with only our records changed. See [Provider setup](/docs/dns/provider-setup#namecheap).
 - Domains on Namecheap **hosting** nameservers are edited in cPanel's Zone Editor instead.
-- Sign-in through Namecheap's MCP server, which needs no API eligibility and no IP allowlist, is built but not switched on yet. It is switched on only after a live test passes, so it is not offered in the console or the widget today.
+- Sign-in through Namecheap's MCP server, which needs no API eligibility and no IP allowlist, is built but not switched on yet. It is switched on only after a live test passes, so it is not offered in the console or the widget today. The secure sign-in is.
 
 {/* egress:start */}
 CustomDomain™ reaches your provider from `100.48.24.176`. If a provider limits API access to a list of addresses, add it there. The address can change, and we give advance notice before it does.
@@ -41,9 +42,9 @@ CustomDomain™ checks public DNS until every record resolves, then the dashboar
 
 ## FAQ
 
-### Why isn't Namecheap one-click?
+### Is there a one-click way at Namecheap?
 
-Namecheap's API replaces the entire DNS zone in one call and requires IP allowlisting, so a safe automatic write isn't practical for arbitrary users. The guided path shows you the exact records to add, which is quick and can't overwrite your other records.
+The secure sign-in is the closest: you sign in to Namecheap and nothing has to be pasted. Namecheap has no approval page of its own that we offer today. Adding the records by hand works on every account.
 
 ## Related
 
