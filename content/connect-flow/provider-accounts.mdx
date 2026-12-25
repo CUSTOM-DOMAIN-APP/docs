@@ -17,7 +17,7 @@ encrypted, and never returns it.
 An account holds a key that reached the workspace in one of three ways, which are
 three of the six [ways to connect](/docs/concepts/glossary#ways-to-connect):
 
-- **An API key** you paste, through `POST /v1/provider-accounts` or the console's
+- **An API key** you paste, through `POST /v1/provider-accounts` or, at a provider with no sign-in, the console's
   **Remember this key** box. See [Provider setup](/docs/dns/provider-setup).
 - **A provider sign-in that is kept**, where the deployment keeps that provider's
   sign-in. The hosted service does at some providers (see
@@ -407,7 +407,8 @@ so a flow this long works on a phone. Nothing is chosen for you.
    A company with no way, such as one that signs in domain by domain, is named and sent to the connect page.
    The address `/app/accounts/new?provider=<id>` opens at step 2.
    For a company with no way, step 2 says so and links the connect page.
-2. **How to connect.** Only that company's ways, easiest first, as `account_ways` lists them:
+2. **How to connect.** Only that company's ways, easiest first, as `account_ways` lists them.
+   Where a company has a sign-in, the page leaves the API key out:
    - **Sign in with &lt;company&gt;** opens the company's own sign-in window, where you approve access. The account
      appears in Connected accounts as soon as you do, with every domain the sign-in reaches. See
      [Add an account by signing in with the provider](#add-an-account-by-signing-in-with-the-provider).
@@ -415,7 +416,8 @@ so a flow this long works on a phone. Nothing is chosen for you.
      You sign in at the company, and we make the key and check it by listing the domains it reaches.
      The key waits in memory, never in an account, for ten minutes.
      See [Add an account by secure sign-in](#add-an-account-by-secure-sign-in).
-   - **Paste an API key** shows the company's steps and key page.
+   - **Paste an API key** is there for a company with no sign-in, and comes back when a sign-in could not finish.
+     It shows the company's steps and key page.
      **Check the key** lists the domains the key reaches.
      Only `list_not_supported` means the company cannot list.
      Any other refusal shows in its own words, and you stay on the key.
