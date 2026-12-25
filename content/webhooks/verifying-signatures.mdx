@@ -48,7 +48,7 @@ function verify(rawBody, tsHeader, sigHeader, secrets, toleranceSec = 300) {
 Compute the HMAC over the exact bytes received (don't re-serialize the JSON) and
 prepend `${timestamp}.` before hashing. The comparison must be constant-time.
 
-## Verify with the Node SDK [#verify-with-the-node-sdk]
+## Verify with customdomain-js on Node [#verify-with-the-node-sdk]
 
 `customdomain-js` 0.7.0 and later ship the check above as one call, from a Node
 only entry point (the browser bundles never load it):
@@ -78,7 +78,8 @@ It compares in constant time, refuses a timestamp more than 300 seconds away
 [several signatures](#several-signatures-in-one-header), and reads the
 [legacy header names](#legacy-header-names) too. `secretIndex` in the result
 says which secret matched, and `WebhookVerificationError.code` says why a
-delivery was refused.
+delivery was refused. `@customdomain/node`, the server package, exports the same
+`verifyWebhook`.
 
 ## Several signatures in one header [#several-signatures-in-one-header]
 
