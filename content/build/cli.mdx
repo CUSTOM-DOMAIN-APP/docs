@@ -50,4 +50,30 @@ Then follow the [widget guide](/docs/widget-sdk/widget) to add the connect flow 
 | `customdomain doctor <domain>` | Show where a domain's DNS is hosted and what is in the way |
 | `customdomain version` | Print the version |
 
+## Apps, keys, webhooks and usage
+
+These commands read by default. A command that changes something does nothing until you add `--yes` (or type
+`yes` when it asks). Add `--json` to any of them to get the API's answer as JSON.
+
+| Command | What it does |
+| --- | --- |
+| `customdomain apps` | List your applications |
+| `customdomain apps get <app_id>` | Show one application |
+| `customdomain keys` | List an application's [API keys](/docs/authentication/overview), never their secrets |
+| `customdomain keys create --env-file .env.local --yes` | Create an API key and save it to the file |
+| `customdomain keys rotate <key_id> --env-file .env.local --yes` | Create a new key with the same settings and end date, save it, then revoke the old one (`--keep-old` keeps it) |
+| `customdomain keys revoke <key_id> --yes` | Revoke an API key |
+| `customdomain webhooks` | List your [webhook](/docs/webhooks/overview) endpoints |
+| `customdomain webhooks create <https_url> --env-file .env.local --yes` | Add an endpoint and save its signing secret as `CUSTOMDOMAIN_WEBHOOK_SECRET` |
+| `customdomain webhooks test <webhook_id> --yes` | Send one signed test event to an endpoint |
+| `customdomain webhooks deliveries` | Show recent delivery attempts, newest first |
+| `customdomain webhooks delivery <delivery_id>` | Show one delivery attempt and its retries |
+| `customdomain usage` | Show this month's domain usage and your plan |
+
+- `--app app_123` picks the application when your workspace has more than one.
+- A new key or signing secret goes only where you say: `--env-file` saves it, `--show-secret` prints it once.
+- Managing keys needs an admin or owner. To do it from a terminal sign-in, run
+  `customdomain login --scope "app:read keys:manage"`, or set `CUSTOMDOMAIN_API_KEY` to an admin's key.
+- From a terminal sign-in, adding or testing a webhook needs `app:write`, and `usage` needs `stats:read`.
+
 A terminal you sign in appears on the console's **Agents** page (under **More**), where you can revoke it at any time.
