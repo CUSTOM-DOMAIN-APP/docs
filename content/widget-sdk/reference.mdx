@@ -1,15 +1,15 @@
 ---
 title: Reference
 description: "Every widget method, event and option."
-metaDescription: "Reference for the eight window.customdomain methods, window events and callbacks, the open() config, widget statuses, white-label options and theming tokens."
+metaDescription: "Reference for the ten window.customdomain methods, window events and callbacks, the open() config, widget statuses, white-label options and theming tokens."
 ---
 
 ## Methods
 
-`window.customdomain` exposes eight methods. The hosted script
+`window.customdomain` exposes ten methods. The hosted script
 (`https://app.customdomain.ai/widget-assets/customdomain-sdk.js`) and the npm
-packages (`customdomain-js` and `@customdomain/react`) have all
-eight; `removeDomain()` reached npm in 0.5.2.
+packages (`customdomain-js` and `@customdomain/react`) have them all;
+`removeDomain()` reached npm in 0.5.2, and `appReturn()` and `back()` in 0.7.0.
 
 | Method | Purpose |
 | --- | --- |
@@ -21,6 +21,8 @@ eight; `removeDomain()` reached npm in 0.5.2.
 | `checkRecords(domain, { token, dnsRecords, apiBase? })` | Verify a desired record set against live public DNS. Resolves a `CheckRecordsResult`. |
 | `load()` | Resolve when the SDK is ready (CDN/npm loader parity). |
 | `close()` | Close and tear down the current modal. |
+| `appReturn(resume)` | Hand the open widget a resume token after a same tab sign in, when your router removed `?resume=` from the address before `open()` could read it (0.7.0 or newer; `open()` reads it on its own otherwise). Returns `false` when no widget is open or the token is not a valid one. |
+| `back()` | Tell the open widget your back button was pressed, for a webview host; it answers as to its close button (0.7.0 or newer). |
 
 `checkDomain` calls `POST /v1/domains:check` and returns camelCase fields:
 `domain`, `provider`, `setupType`, `supportsAutomatic`, `oauthAvailable`, `domainConnect`,
@@ -63,9 +65,12 @@ Every meaningful transition fires **both** a `window` `CustomEvent` (read
 | `customdomain:error` | `onError(err)` | when the widget shows an error | `{ code, message, title?, details? }` |
 | `customdomain:fallback` | `onFallback(detail)` | once per domain, when the user goes to the records: routed there because no way connects automatically, or by choosing **Add the records** over an open card. A sign-in the user cancels, or that fails, keeps the card and does not fire it | `{ reason, provider?, screen, message? }`. `reason` is one of `no_end_user_rail` (no sign-in or one-click at this provider), `conflicts_exceed_tolerance`, `provider_unsupported`, `unknown_provider`, or `chose_records` (the user picked **Add the records** from the card); `message` is the human explanation shown, when there is one |
 | `customdomain:purchase` | none | the buy flow created a checkout session | `{ domain, sessionId?, clientSecret?, url? }`: mount Stripe Embedded Checkout with `clientSecret` |
-| `customdomain:removed` | `onRemoved(result)` | a removal finished (npm packages 0.5.2 or newer) | `{ domain, connectionId, records, removed, restored, leftInPlace, user? }`. `records` is `removed`, `partly_removed`, `kept`, `manual` (the user deletes them; the widget listed how), `in_use` or `not_needed` |
+| `customdomain:removed` | `onRemoved(result)` | a removal finished (npm packages 0.5.2 or newer) | `{ domain, connectionId, records, removedCount, restoredCount, leftInPlaceCount, user? }` (the counts are typed from 0.7.0; the older `removed`, `restored` and `leftInPlace` lists are always empty, so use the counts). `records` is `removed`, `partly_removed`, `kept`, `manual` (the user deletes them; the widget listed how), `in_use` or `not_needed` |
 | `customdomain:request-close` | none | host-delegated dismissal (`whiteLabel.delegateClose`) | provider payload; you call `close()` |
 | `customdomain:doc-click` | none | user clicked a documentation link | link payload |
+| `customdomain:open-url` | `onOpenUrl(detail)` | the widget asks your page to open a link itself (0.7.0 or newer). With `onOpenUrl` set, the provider's own sign in during a connect comes here instead of a popup, and the widget opens at full height unless you set `presentation` (with `"card"` the popup stays). One-click setup and secure sign-in still open their own window | `{ url, presentation, provider }` |
+| `customdomain:pane` | `onPane(detail)` | the widget showed a screen (0.7.0 or newer) | `{ pane, step, domain?, presentation }` |
+| `customdomain:review` | `onReview(detail)` | the user confirmed the records to write (0.7.0 or newer) | `{ domain, add, replace, www }`: how many records are added and replaced, and whether `www` is connected too |
 | `customdomain:shared` | none | a setup link was handed over: the instructions were emailed, the user chose *Copy link instead*, or your `forwardLink` page took it | `{ domain, link?, jobId? }` |
 
 `onError(err)` receives a `CustomDomainError` (`{ code, message, details?,
@@ -124,7 +129,7 @@ sees a neutral message.
 | `searchType` | `string` | Search mode for the buy-a-domain screen, such as `standard` or `ai`. |
 | `mode` | `"connect" \| "remove" \| "reconnect"` | `"remove"` opens the removal flow (what `removeDomain` sets; npm packages 0.5.2 or newer). `"reconnect"` opens straight on the sign-in that renews the domain's [lasting API key](/docs/guides/secure-sign-in#reconnect): one sign-in, a new key, no DNS change. A domain with no such key, or a provider whose key is turned off, gets a short notice instead. The hosted script and the npm packages pass `mode` through; the packages' types name `"reconnect"` since 0.5.5 (before, a TypeScript caller cast it). |
 | `connectionId` | `string` | The connection to remove or reconnect, when you kept its id. Otherwise the prefilled domain is looked up. Either way, mint the token for that domain and end user (`POST /v1/tokens` with `domain` and `end_user_ref`). |
-| `onSuccess` / `onClose` / `onStepChange` / `onError` / `onFallback` / `onRemoved` | fn | Callbacks (mirror the events above). |
+| `onSuccess` / `onClose` / `onStepChange` / `onError` / `onFallback` / `onRemoved` / `onOpenUrl` / `onPane` / `onReview` | fn | Callbacks (mirror the events above). |
 
 A `DNSRecord` is `{ type, host, value, ttl?, priority?, purpose? }`. Supported
 types include `A`, `AAAA`, `CNAME`, `CAA`, `MX`, `NS`, `TXT`, plus the meta-types
