@@ -11,7 +11,8 @@ metaDescription: "The Core, Scale and Enterprise plans and what each includes, h
 **Billing** is one page with four rows: **Plan**, **Payment method**, **Invoices**
 and **Usage**. Choose **Change** on **Plan** to switch. **Add** or **Update** on
 **Payment method** opens a sheet on the page, with the card form inside it, so
-you never leave the console. **View** on **Invoices** opens the full list. A
+you never leave the console. **View** on **Invoices** opens the full list, where
+**Details** shows each invoice on the page. **Cancel plan** is on the **Plans** page. A
 workspace with no plan is offered the plans on the same page. Members, who cannot
 open Billing, see their counts on **Usage**.
 
@@ -232,9 +233,12 @@ Credentials that already exist keep working.
 - **Card updates** happen in the console: **Billing** has four rows, **Plan**, **Payment method**, **Invoices** and **Usage**.
   **Add** or **Update** on **Payment method** opens a sheet on the page, in the console's own look, with Stripe's card form inside it.
   The card is saved when you press the button, and the page says **Card saved**.
-  **Cancellation** happens in the Stripe Billing Portal
-  (`POST /v1/billing/portal`, with `flow: "payment_method_update"` or
-  `"subscription_cancel"` to open straight at that task).
+- **Cancellation** happens in the console too: **Cancel plan** on **Billing > Plans** opens a dialog on the page.
+  The plan stays on until the end of the period you paid for, then stops, and domains already connected
+  [keep serving for 30 more days](#when-a-paid-plan-ends).
+  Until that day **Keep plan** takes the cancellation back. Owners and admins can do the same with
+  `POST /v1/billing/subscription:cancel` (optional `reason` and `comment`) and `POST /v1/billing/subscription:resume`.
+  Each invoice has **Details** on **Billing > Invoices**, with its PDF and, while it is open, **Pay**.
 
 ### Billing states
 
