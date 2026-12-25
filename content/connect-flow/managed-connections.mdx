@@ -7,19 +7,19 @@ metaDescription: "Opt a connection into managed mode so the control plane can re
 > **Availability:** managed mode needs a grant the control plane can keep, and
 > there are two ways to get one. An **async one-click grant** needs the DNS
 > provider to onboard us; no provider has issued one to customdomain.ai yet. A
-> **managed sign-in grant** is kept for Cloudflare, DigitalOcean, DNSimple,
-> Linode, Netlify, Porkbun, Vercel and WordPress.com, so a sign-in there is kept
-> by default. Where neither applies, every connection is use-once,
+> **managed sign-in grant** is kept for Cloudflare, DNSimple, Netlify,
+> Porkbun and Vercel, so a sign-in there is kept by default. Where neither applies, every connection is use-once,
 > `managed` stays `false`, and `:reapply` and the MCP `reapply-connection` tool
 > return `409`: drift is reported, not healed. Removing a domain does not need a
-> grant, so `disconnect-domain` works on any connection (see
-> [Removing a domain](/docs/connect-flow/offboarding)).
+> grant, so `disconnect-domain` works on any connection (both MCP tools run over
+> `stdio` only; see [Removing a domain](/docs/connect-flow/offboarding)).
 
 > **Which sign-ins the hosted service has on is confirmed per provider.** The
 > providers named on this page are the ones the product supports and the hosted
 > service is set up for. Whether each provider's OAuth app is registered there is
-> confirmed one provider at a time, so before you tell a customer that DigitalOcean,
-> Linode (Akamai Cloud) or Azure DNS connects with a sign-in, read `rails.oauth` on
+> confirmed one provider at a time, so before you tell a customer that GoDaddy or
+> Azure DNS connects with a sign-in (DigitalOcean, Linode and WordPress.com do not
+> at the moment), read `rails.oauth` on
 > `POST /v1/domains:check`: `available` says whether a sign-in runs for that domain,
 > and `reason` is `oauth_client_not_registered` when the app is not registered.
 > Where a sign-in is not on, the provider's other
@@ -108,11 +108,11 @@ What each provider hands over, and how it stays usable:
 | OVHcloud | `ovh_consent` | the consumer key and its region | the validity chosen on OVHcloud's page, so choose **Unlimited** |
 | Dynadot, Hostinger, Unstoppable Domains, XServer Domain, Namecheap, Spaceship, Muumuu Domain (where offered) | `mcp_oauth` | access and refresh token of the client the control plane registered with the provider, and which client that is | refresh token rotation through that client; Hostinger accepts a refresh only until about five and a half hours after the access token expires, so a kept Hostinger sign-in left idle longer needs a new sign-in. Namecheap publishes no revocation endpoint, so a disconnect removes the records but cannot revoke a kept Namecheap sign-in |
 
-The Azure DNS, Dynadot and Unstoppable Domains sign-ins are on but not kept, so
-they are used once. Sign in with Google Cloud is on as well. OVHcloud's consent
+The Azure DNS, Dynadot, GoDaddy and Unstoppable Domains sign-ins are on but not
+kept, so they are used once. Sign in with Google Cloud is on as well. OVHcloud's consent
 and the other `mcp_oauth` sign-ins are not switched on. Their rows describe what
-would be kept. Whether the DigitalOcean, Linode and Azure DNS sign-ins are on at
-a given moment is confirmed per provider, as the note at the top of this page
+would be kept. The DigitalOcean, Linode and WordPress.com sign-ins are not available at the
+moment. Whether the Azure DNS and GoDaddy sign-ins are on at a given moment is confirmed per provider, as the note at the top of this page
 says.
 
 - **Re-apply.** `POST /v1/connections/{id}:reapply` (and the fleet reconciler)

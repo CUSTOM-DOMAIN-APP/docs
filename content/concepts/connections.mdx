@@ -37,11 +37,12 @@ The status machine is deliberately small:
 | `live` | Every desired record resolves to its intended value (see the note under Propagation to live on which types are value-checked). Re-applying records to a live connection moves it back to `propagating`. The edge serves TLS for the host (only when the record set includes an edge record; an email-only set is verified but never served). |
 | `failed` | A `propagating` connection's records never resolved within 24 hours (`propagation_timeout`). Only the poller sets it. **Not terminal.** See Retrying. |
 
-There is no separate ownership step. **The way to connect proves control.** A
+There is normally no separate ownership step. **The way to connect proves control.** A
 sign-in with the provider, a one-click setup, a secure sign-in to the account
 that holds the domain, or a scoped API key each shows the customer controls the
 zone. With DNS hosting, the owner changes the domain's nameservers at its
-registrar. When records are added by hand, we wait for them to appear. A
+registrar. When records are added by hand, we wait for them to appear. Claiming a domain
+another account removed may ask for an ownership record. A
 `pending` connection has no deadline. After 72 hours it is checked less often,
 with the diagnosis `setup_incomplete`.
 
@@ -101,7 +102,7 @@ see on a connection:
 | `apex_not_supported` | The provider cannot serve a root domain for this connection |
 | `forwarding_not_supported` | The provider cannot realize the requested forwarding |
 | `spf_merge_failed` | An `SPFM` merge would exceed 10 lookup mechanisms or 255 characters |
-| `domain_already_connected` | Another account already serves this domain; the connection is not promoted to `live` |
+| `domain_already_connected` | Another account already holds this domain; the connection is not created or promoted to `live` |
 
 ## Idempotency and tenancy [#idempotency--tenancy]
 

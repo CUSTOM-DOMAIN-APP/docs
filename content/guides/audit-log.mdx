@@ -6,7 +6,7 @@ metaDescription: "The CustomDomain™ audit log: what it lists, who can read it,
 ---
 
 {/* catalog:console-links */}
-<OpenInConsole to="/app/settings/audit" label="Open Audit history in console" />
+<OpenInConsole to="/app/activity" label="Open Audit history in console" />
 {/* /catalog:console-links */}
 
 The audit log lists the changes made in your workspace: what changed, who made
@@ -19,6 +19,18 @@ Open **Settings**, then **Audit**, to see **Who changed what**. Open a row for i
 ## Who can read it [#who-can-read-it]
 
 Everyone in the workspace can read it, including viewers.
+
+## Read all of it with the API [#read-all]
+
+`GET /v1/audit` answers newest first, up to 200 events a page. Send `limit` (1 to 200) for a smaller page. When older
+events remain the answer has `next_cursor`: send it back as `cursor` for the next page, and repeat until it is
+absent. Reading removes nothing.
+
+## Export it [#export]
+
+`GET /v1/audit/export` returns every event as CSV, or as JSON lines with `?format=json`. It needs an API key held by an
+owner or admin, and it answers `404` until it is switched on for the workspace. See
+[Export the audit log](/docs/api-reference/audit-history/exportAudit).
 
 ## What it needs [#what-it-needs]
 

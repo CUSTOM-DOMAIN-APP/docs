@@ -94,7 +94,7 @@ Each is a deliberate decision for a human, and none blocks a docs change.
    in the product repo; it clones this repo, rebuilds the export and opens a PR for a
    person to review and merge. The old `sync-to-product.yml` workflow and its deploy key
    were retired on 15 October 2026; the `SYNC_SSH_KEY` secret and the deploy key on the
-   product repo can be deleted.
+   product repo were deleted on 23 December 2026.
 2. **Old in-app links.** A few links inside the product app still point at the
    in-app `/docs` path. They keep working through the redirect, with one extra
    hop. Pointing them straight at `https://docs.customdomain.ai` is cosmetic.
@@ -117,7 +117,7 @@ Each is a deliberate decision for a human, and none blocks a docs change.
    `infra/scripts/check-openapi-sync.sh --docs <path to this repo's site/openapi-v1.yaml>`
    compare the spec copies.
 
-   **State (2026-12-18):** the copy is the product's `origin/main` at `6bc40f8d3`,
-   byte for byte. Less its two internal operations (the workspace default key
-   routes) it equals the served spec. A wording fix belongs in the product spec,
+   **State (2026-12-23):** the copy is the product's `main` at `ac13dea59`,
+   byte for byte. Less its five internal operations (the workspace default key
+   routes plus createTenant, getTenant and getStats) it equals the served spec. A wording fix belongs in the product spec,
    never only here.

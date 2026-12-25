@@ -1,12 +1,12 @@
 ---
 title: "Connect a WordPress.com domain"
-description: "Connect a WordPress.com domain with one click."
-metaDescription: "Put a custom domain from WordPress.com on your app with automatic HTTPS. One-click (OAuth) setup, the exact DNS records, and how to verify it went live."
+description: "Connect a WordPress.com domain with a secure sign-in."
+metaDescription: "Put a custom domain from WordPress.com on your app with automatic HTTPS. Secure sign-in setup, the exact DNS records, and how to verify it went live."
 ---
 
-**Setup type: One-click (OAuth).** You sign in to WordPress.com in a popup and approve the change. No records to copy; no password is shared with the app.
+**Setup type: Secure sign-in.** You sign in to WordPress.com in a secure window and the records are added for you. Nothing to copy or paste.
 
-WordPress.com supports native OAuth plus a public REST DNS API, so connecting a WordPress.com-managed domain is a one-click sign-in-and-approve flow. WordPress.com is also on the Domain Connect list, but it has not onboarded our one-click templates, so sign-in is the way in; adding the records by hand works too.
+A WordPress.com domain connects with a secure sign-in: your customer signs in to WordPress.com in a secure window and the records are added for them. WordPress.com's own one-click approval is not available at the moment. Adding the records by hand works too.
 
 ## What you'll need
 
@@ -15,20 +15,16 @@ WordPress.com supports native OAuth plus a public REST DNS API, so connecting a 
 
 ## The records
 
-CustomDomain™ gives you the authoritative records for **your** account in the dashboard, typically a `CNAME` (or apex `A`/`ALIAS`) pointing your domain at the edge. Use the values shown there; the shape is always the same, the target is per-account. There is no separate ownership TXT to add on this path: control is proven by the rail itself, or by the records appearing in your own authoritative DNS. See [Setup types](/docs/concepts/ownership-and-setup-types#control-is-proven-by-the-rail).
+CustomDomain™ gives you the authoritative records for **your** account in the dashboard, typically a `CNAME` (or apex `A`/`ALIAS`) pointing your domain at the edge. Use the values shown there; the shape is always the same, the target is per-account. Control is proven by the rail itself, or by the records appearing in your own authoritative DNS. Claiming a domain another account removed may ask for an ownership record. See [Setup types](/docs/concepts/ownership-and-setup-types#control-is-proven-by-the-rail).
 
 ## Setting it up on WordPress.com
 
-1. Enter the domain in the connect flow (the console, or the widget inside the product you're connecting to). It detects WordPress.com and offers to sign in with WordPress.com.
-2. A WordPress.com sign-in window opens. Approve the requested DNS change.
-3. The records apply automatically; you're returned to the app, which usually verifies them within seconds and goes live.
+1. Enter the domain in the connect flow (the console, or the widget inside the product you're connecting to). It detects WordPress.com and offers **Secure sign-in**.
+2. Sign in to WordPress.com in the window that opens, with a code if WordPress.com asks for one. A change that replaces or removes a record waits for your approval.
+3. The app checks the records and the domain goes live. If the sign-in does not finish, the app shows the exact records to add and checks them for you. See [Secure sign-in](/docs/guides/secure-sign-in).
 
 ## WordPress.com specifics
 
-- The OAuth token uses the `global` scope because DNS on WordPress.com is account-wide rather than per-site.
-- The DNS write is diff-based (add/remove), so it changes only the records the connection needs.
-- TXT records can be up to 2048 characters, so a long email signing (DKIM) key fits; WordPress.com splits it into 255 character pieces itself.
-- SRV records (for services like calling or chat) are written too, with their priority, weight, port and target.
 - A Tumblr domain is served by WordPress.com's nameservers but edited in Tumblr's own domain settings; detection names Tumblr when the root points at Tumblr, and a WordPress.com sign-in cannot reach it.
 
 ## How you know it worked
