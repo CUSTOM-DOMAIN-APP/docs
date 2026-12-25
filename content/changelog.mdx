@@ -17,6 +17,32 @@ application to a dated API version.
 
 ## Notable milestones
 
+- **December 25, 2026: npm packages 0.7.0, and a server package.** `customdomain-js` and `@customdomain/react` are at
+  0.7.0, and `@customdomain/node` 0.1.0 is new, for calling the API from your server. See the
+  [widget reference](/docs/widget-sdk/reference).
+- **December 25, 2026: four more providers offer a secure sign-in.** Network Solutions, Register.com, Domain.com and
+  Web.com. If a sign-in cannot finish, the records are shown instead, as at every provider. See
+  [Secure sign-in](/docs/guides/secure-sign-in).
+- **December 25, 2026: the console leads with signing in.** Where a provider has a sign-in, **Connect a domain** and
+  **Connect an account** no longer ask for an API key. A key you already saved still works, and the key form comes back
+  when a sign-in could not finish. The widget and the API are unchanged.
+- **December 24, 2026: how many providers we recognize, and how each connects.** The docs now show the count of DNS
+  hosts, registrars and domain platforms we recognize, and how many of them offer your customer a sign in. The full list,
+  with the way in at each provider, is at [customdomain.ai/dns-providers](https://customdomain.ai/dns-providers).
+- **December 24, 2026: `GET /v1/ssl` lists certificates by `id`.** Certificates now come highest `id` first, an order a
+  renewal never changes, so a certificate that renews while you read the pages is no longer skipped or repeated. It was
+  newest update first before: sort on `updated_at` yourself if you need that order, and start any list you were in
+  the middle of again from the first page.
+- **December 24, 2026: agent approval offers only what can be approved.** While domain buying is off, the page where
+  you approve an agent no longer offers **Buy domains**, and an approval that would hold nothing else has only
+  **Deny**. See [Approve an agent](/docs/api-reference/agents/approveAgent).
+- **December 23, 2026: four API lists always answer in pages.** `GET /v1/applications`, `GET /v1/members`,
+  `GET /v1/webhooks` and `GET /v1/ssl` now return up to 200 rows when you send no `limit`, where they used
+  to return every row at once. Send `limit` (up to 1000) for a larger page, and follow `next_cursor` until it is
+  absent to read everything. A list of 200 rows or fewer needs no change.
+- **December 23, 2026: cancel and resume a plan by API.** `POST /v1/billing/subscription:cancel` ends the plan at the
+  end of the period already paid for, and `POST /v1/billing/subscription:resume` takes that back. See the
+  [API reference](/docs/api-reference).
 - **December 17, 2026: four more providers connect automatically.** Amazon Lightsail DNS connects with an IAM access
   key. Poweradmin, Technitium DNS Server and any DNS server that accepts signed dynamic updates (RFC 2136, such as BIND
   or Knot) connect with an API key, an API token or a TSIG key. Those three run on your own server, which must be
@@ -328,8 +354,7 @@ application to a dated API version.
   finding saved keys simply offers fewer until the hour turns, and using a saved key by name
   (`POST /v1/connections/{id}:use-saved-access`) that was not read for that reason answers `429` too, not
   `409 saved_access_not_usable`. An answer kept from a read in the last ten minutes costs nothing, and
-  the daily health check of every kept key is outside the limit, so it is never held back. Self-hosters set it with
-  `REACH_CHECKS_PER_TENANT_HOUR` (`0` turns it off). See
+  the daily health check of every kept key is outside the limit, so it is never held back. See
   [Checks at the provider have an hourly limit](/docs/connect-flow/provider-accounts#checks-at-the-provider-have-an-hourly-limit).
 - **November 2, 2026: "Host its DNS instead" starts one domain's DNS hosting from the console, and a waiting move has its buttons.**
   On a domain's page, **Change** then **Host its DNS instead** (and a line on the connect page) opens a sheet that
@@ -374,19 +399,6 @@ application to a dated API version.
   `whiteLabel.screens.disable: ["congratulations"]` now fires `onSuccess` for each domain before the widget moves on
   or closes, and that close is no longer counted as abandoned. The `screens.disable` names are now listed in the
   [widget reference](/docs/widget-sdk/reference).
-- **November 1, 2026: stored secrets can be bound to their workspace and record, and the encryption key can be rotated.**
-  The control plane can now seal provider keys, sign-in grants, MCP sign-in client secrets, webhook signing secrets and
-  SMTP passwords in a v2 format: the value is tied to its workspace and record, so a copy of it placed in another
-  workspace's record does not open, and it names the key it was sealed under, so a key can be added, made current and
-  retired without a gap. With none of the new settings set, the control plane writes and reads exactly what it did
-  before: `GRANT_ENCRYPTION_KEY` works as before and `GRANT_ENCRYPTION_WRITE` defaults to the old format (it only
-  counts, at start, how many stored secrets are in each format). The new settings `GRANT_ENCRYPTION_KEYS`,
-  `GRANT_ENCRYPTION_WRITE`, `GRANT_ENCRYPTION_READ_V1` and `WEBHOOK_ENCRYPTION_KEYS` take effect only when you set
-  them, and a combination that cannot work is refused at start instead of guessed: a key list with no
-  `GRANT_ENCRYPTION_KEY` must also set `GRANT_ENCRYPTION_WRITE=v2`, and a valid list beside an unusable
-  `GRANT_ENCRYPTION_KEY` stops the start. A `credctl` tool in the control plane image
-  (`status`, `verify`, `rewrap`) moves stored secrets between formats and keys and checks them. See
-  [Encryption keys](/docs/security/overview#encryption-keys-self-hosted).
 - **November 1, 2026: a domain has a Settings tab, and its Edge tab is called Serving.** A domain's page now has
   seven tabs: Overview, DNS, Certificate, Serving, Traffic, History and Settings. **Settings** gathers who the domain
   is for (the client or customer name), the www redirect of a root domain, forwarding and **Remove this domain**, one
@@ -855,7 +867,7 @@ application to a dated API version.
 - **October 21, 2026: secure sign-in finishes or says so, never "add the records by hand".** When our software
   cannot finish on the provider's DNS page, the session now ends with "The setup did not finish at GoDaddy. Close
   this window and try again.", and the card's button starts again; the window is no longer handed over with the
-  records to add by hand (self-hosted deployments can keep that with `BROWSER_MANUAL_ASSIST=true`). The popup's
+  records to add by hand. The popup's
   sign-in form is laid out like the providers' own pages (a large **Sign in**, outlined fields, a full-width button)
   and shows every social sign-in the provider offers as a row of logo buttons, Facebook and Amazon included. Lasting
   API keys are named with the day they were made ("CustomDomain Acme 2026-10-21"). See
@@ -1294,11 +1306,7 @@ application to a dated API version.
   Stripe's own checkout on the page, instead of a dead end. We are told when it
   happens, with Stripe's error code and never what you typed. A promotion code
   cannot be changed while a payment is going through, and Deny stays available
-  while you add a card for an agent. If you run your own deployment: the control
-  plane should go live before the console, and an older one is asked again
-  without the new field so checkout keeps working while you update it; setting
-  `CHECKOUT_UI_MODE` to `embedded` switches the console back to Stripe's own
-  checkout with a container restart and no rebuild.
+  while you add a card for an agent.
 - **The welcome says what email and agents mean here, and offers names you can
   buy.** Setting up email means adding the sending and receiving records (MX, SPF,
   DKIM and DMARC) for the provider you choose; we do not host mailboxes. Running an
@@ -1459,9 +1467,7 @@ application to a dated API version.
   Porkbun", and Akamai Cloud (Linode) and DigitalOcean through sign-in.
   OVHcloud's consent page per region (Europe, Canada, US) is there for
   deployments that register OVHcloud applications; the hosted service has
-  not. Deployments can keep a sign-in as an encrypted grant
-  (`OAUTH_MANAGED_PROVIDERS`) so the connection stays managed and can be
-  re-applied.
+  not.
 - **Route 53 without access keys.** A customer can create a limited IAM role in
   their own AWS account from our template instead of pasting an access key.
 - **Seven new API key rails.** United Domains, Epik, NameBright, ALL-INKL.COM,
@@ -1637,8 +1643,7 @@ application to a dated API version.
   `_dck1.customdomain.ai`) and a conformance CI gate keeps the catalog valid.
   Providers that mirror the public template registry serve the catalog today
   (measured 2026-07-28: NameSilo and Glauca Digital serve all 18 templates,
-  Domain Chief 16 of 18), and the rail is offered per-provider via the
-  `DC_SYNC_PROVIDERS` allowlist. Providers that hand-curate their template sets
+  Domain Chief 16 of 18), and the rail is offered per provider. Providers that hand-curate their template sets
   (GoDaddy, IONOS, Cloudflare) require direct onboarding, which has not
   completed. For domains hosted there the widget offers the API-key and manual
   paths, plus one-click OAuth where the provider runs an OAuth rail (Cloudflare

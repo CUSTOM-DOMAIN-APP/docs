@@ -1,6 +1,7 @@
 import { llms } from "fumadocs-core/source";
 import { source } from "@/lib/source";
 import { withAgentInstructions } from "@/lib/agent-instructions";
+import { withoutHiddenPages } from "@/lib/llms-index.mjs";
 
 // Root-level /llms.txt (docs.customdomain.ai/llms.txt), which was a 404: the
 // llms index existed only at /docs/llms.txt. Answer engines and the llms.txt
@@ -9,7 +10,7 @@ import { withAgentInstructions } from "@/lib/agent-instructions";
 const { index } = llms(source);
 
 export function GET() {
-  return new Response(withAgentInstructions(index()), {
+  return new Response(withAgentInstructions(withoutHiddenPages(index())), {
     headers: { "content-type": "text/markdown; charset=utf-8" },
   });
 }

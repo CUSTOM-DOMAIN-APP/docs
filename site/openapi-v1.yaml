@@ -140,6 +140,7 @@ paths:
   /tenants:
     post:
       operationId: createTenant
+      x-internal: true
       summary: Create a tenant
       tags: [Workspace]
       description: Operator provisioning endpoint. Requires the management key in production.
@@ -165,6 +166,7 @@ paths:
   /tenants/{id}:
     get:
       operationId: getTenant
+      x-internal: true
       summary: Get a tenant
       tags: [Workspace]
       security:
@@ -330,6 +332,7 @@ paths:
   /stats:
     get:
       operationId: getStats
+      x-internal: true
       summary: Aggregate counts across all tenants (operator)
       tags: [Workspace]
       description: >-
@@ -465,8 +468,8 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Rows per page, 1 to 200 (larger values are clamped). Without `limit` and `cursor` every row is returned in one answer; with either, a page holds 50 rows unless you set this.
-          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Rows per page, 1 to 1000 (larger values are clamped); 200 when you send no `limit`. Every call answers one page, and `next_cursor` is present while more rows remain.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
         - name: cursor
           in: query
           required: false
@@ -633,6 +636,14 @@ paths:
         request naming another one is refused with `403` `key_application_mismatch`. `scope` `workspace`
         makes a key with no binding, for the workspace routes (admin and
         above, never for a Sandbox application or an agent token).
+
+
+        A key created with an API key is never wider than that key: a key
+        with scopes can only give scopes it holds (and must list them), a key
+        made for an application cannot create a `workspace` key, and an
+        expiring key cannot create a key that ends later (with no
+        `expires_at`, the new key ends when its creator does). Each refusal
+        is `403` `key_exceeds_minter`.
 
 
         Accepts an optional `Idempotency-Key`. A replay answers the first `201`
@@ -803,10 +814,11 @@ paths:
       summary: List the caller tenant's members
       tags: [Members]
       description: >-
-        Every member and pending invite of the caller's tenant, each with its
-        `status`: `active` once accepted, `pending` while its invite link
-        works, `expired` once the link has lapsed. Invite tokens never appear
-        here. A delegated agent token needs `member:read`.
+        The members and pending invites of the caller's tenant, 200 at a time
+        (see `limit` and `cursor`), each with its `status`: `active` once
+        accepted, `pending` while its invite link works, `expired` once the
+        link has lapsed. Invite tokens never appear here. A delegated agent
+        token needs `member:read`.
       security:
         - apiKey: []
         - agentToken: ['member:read']
@@ -814,8 +826,8 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Rows per page, 1 to 200 (larger values are clamped). Without `limit` and `cursor` every row is returned in one answer; with either, a page holds 50 rows unless you set this.
-          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Rows per page, 1 to 1000 (larger values are clamped); 200 when you send no `limit`. Every call answers one page, and `next_cursor` is present while more rows remain.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
         - name: cursor
           in: query
           required: false
@@ -983,7 +995,7 @@ paths:
       description: >-
         An owner asks to delete the workspace. Nothing is removed at once: the workspace enters a 14 day hold in which
         its domains keep working, the owners are told by email, and it can be restored (`POST /workspace:restore`).
-        After the 14 days it is closed and its data is archived. The call needs the `org:delete` permission (owners
+        After the 14 days it is closed. The call needs the `org:delete` permission (owners
         only), the workspace name typed in `confirm`, and a recent sign in: it is made by the console on behalf of a
         person who signed in within the last 10 minutes, so a bare API key gets `403 reauth_required`. Not for agent
         tokens or the workspace default key. Answers 404 where the feature is not enabled.
@@ -1756,7 +1768,7 @@ paths:
         for an API key, an app-scoped token and a delegated agent token.
 
 
-        A domain another application already serves live is refused with
+        A domain another account already holds is refused with
         `409 domain_already_connected` before anything is written: move it by
         disconnecting it there first. When the ownership TXT flow is on the
         claim is accepted instead, and the ownership challenge decides it.
@@ -1964,8 +1976,8 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: >-
-            `domain_already_connected`: another application already serves this
-            domain live. Disconnect it there first, then connect it here.
+            `domain_already_connected`: another account already holds this
+            domain. Disconnect it there first, then connect it here.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4070,7 +4082,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '409': { description: "A failed connection cannot be retried because the same application already has another active connection for this domain; retry that one instead" }
+        '409': { description: "A failed connection cannot be retried because the same application already has another active connection for this domain (retry that one instead), or because another account holds the domain (`domain_already_connected`)" }
   /connections/{id}:reconnect-link:
     post:
       operationId: createConnectionReconnectLink
@@ -5719,8 +5731,35 @@ paths:
           description: Redirect to the provider's sign-in page
         '400':
           description: HTML error page; the link is invalid, expired or too old
+        '200':
+          description: HTML page that asks the person to confirm the sign-in before the browser is tied to it
         '403':
           description: HTML error page; the sign-in was opened in another browser
+    post:
+      operationId: oauthLaunchConfirm
+      summary: Sign-in confirmation (public; authenticated by the signed state)
+      tags: [Connections]
+      description: >-
+        The form on the page the launch answers when the workspace asks for a confirmed sign-in. It ties the sign-in to this browser and sends the person on to the provider. Open it only from that page.
+      security: []
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string }
+      responses:
+        '303':
+          description: Redirect to the provider
+        '400':
+          description: HTML error page; the link is invalid, expired or too old
+        '403':
+          description: HTML error page; the sign-in was not confirmed or was opened in another browser
   /connect/dc/callback:
     get:
       operationId: dcCallback
@@ -6451,7 +6490,8 @@ paths:
         (keys:manage): a member/viewer API key is rejected with 403. With a
         body naming `token_id` (the id returned when the token was minted),
         only that token is revoked and the others keep working; this answers
-        `501 not_enabled` until it is enabled for the workspace.
+        `501 not_enabled` until it is enforced for the workspace, so a token is
+        never reported revoked while it still works.
       security:
         - apiKey: []
         - managementKey: []
@@ -7741,8 +7781,8 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Rows per page, 1 to 200 (larger values are clamped). Without `limit` and `cursor` every row is returned in one answer; with either, a page holds 50 rows unless you set this.
-          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Rows per page, 1 to 1000 (larger values are clamped); 200 when you send no `limit`. Every call answers one page, and `next_cursor` is present while more rows remain.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
         - name: cursor
           in: query
           required: false
@@ -8555,8 +8595,35 @@ paths:
           description: HTML error page; the link is invalid, expired or too old
         '403':
           description: HTML error page; the install was opened in another browser
+        '200':
+          description: HTML page that asks the person to confirm the install before the browser is tied to it
         '503':
           description: HTML error page; sign-in is not set up
+    post:
+      operationId: buildsGitHubLaunchConfirm
+      summary: Install confirmation (public; authenticated by the state)
+      tags: [Hosting]
+      description: >-
+        The form on the page the install launch answers when the workspace asks for a confirmed sign-in. It ties the install to this browser and redirects to GitHub. Open it only from that page.
+      security: []
+      parameters:
+        - { name: state, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string }
+      responses:
+        '303':
+          description: Redirect to the provider
+        '400':
+          description: HTML error page; the link is invalid, expired or too old
+        '403':
+          description: HTML error page; the sign-in was not confirmed or was opened in another browser
   /builds/github/installations:
     get:
       operationId: listBuildsGitHubInstallations
@@ -9526,6 +9593,67 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
+  /billing/subscription:cancel:
+    post:
+      operationId: cancelBillingSubscription
+      summary: Cancel the plan at the end of the period already paid for
+      tags: [Billing]
+      description: >-
+        Sets the workspace's running subscription to end at the end of the
+        period already paid for: it keeps working until then, does not renew,
+        and nothing is refunded or charged now. Both body fields are optional
+        and go to the billing provider with the cancel. `reason` is one of
+        `customer_service`, `low_quality`, `missing_features`, `other`,
+        `switched_service`, `too_complex`, `too_expensive` or `unused`;
+        `comment` is free text up to 500 characters. Asking again while a
+        cancel is scheduled changes nothing and records no second audit entry.
+        A workspace without a running subscription gets `409`. Undo it with
+        `POST /billing/subscription:resume`. Requires `billing:manage`
+        (owners and admins).
+      security:
+        - apiKey: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, enum: [customer_service, low_quality, missing_features, other, switched_service, too_complex, too_expensive, unused] }
+                comment: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: The new billing status (`cancel_at_period_end` is true)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingStatus' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /billing/subscription:resume:
+    post:
+      operationId: resumeBillingSubscription
+      summary: Take back a cancel scheduled for the period end
+      tags: [Billing]
+      description: >-
+        Takes back a cancel set with `POST /billing/subscription:cancel`, so
+        the plan renews as before and nothing is charged now. Asking with no
+        cancel scheduled changes nothing. Takes no body. Requires
+        `billing:manage` (owners and admins).
+      security:
+        - apiKey: []
+      responses:
+        '200':
+          description: The new billing status (`cancel_at_period_end` is false)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingStatus' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
   /billing/promotion-code:
     post:
       operationId: applyBillingPromotionCode
@@ -9695,9 +9823,10 @@ paths:
       description: >-
         The most recent events of the caller's workspace. With a key held by an
         owner or admin, events are returned as recorded. With a member's or a
-        viewer's key, and with a widget token, addresses, email addresses and
-        free-text reasons are removed. A widget token sees only events about its
-        own application. A delegated agent token needs `audit:read`.
+        viewer's key, addresses, email addresses and free-text reasons are
+        removed. A widget token, of any scope, is refused with `403`
+        (`forbidden`): widget tokens work only on the browser facing Connect
+        routes. A delegated agent token needs `audit:read`.
 
 
         A page holds up to 200 events, newest first. When older events remain
@@ -9718,7 +9847,6 @@ paths:
       security:
         - managementKey: []
         - apiKey: []
-        - widgetJWT: []
         - agentToken: ['audit:read']
       responses:
         '200':
@@ -10025,6 +10153,9 @@ paths:
     get:
       operationId: listCertificates
       summary: List the certificates tracked for the caller's application
+      description: >-
+        Certificates come in order of their `id`, highest first, which a renewal never changes, so a certificate that
+        renews while you read the pages is neither skipped nor repeated. The order is not the time of the last update.
       tags: [Serving and HTTPS]
       security:
         - widgetJWT: []
@@ -10033,8 +10164,8 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Rows per page, 1 to 200 (larger values are clamped). Without `limit` and `cursor` every row is returned in one answer; with either, a page holds 50 rows unless you set this.
-          schema: { type: integer, minimum: 1, maximum: 200 }
+          description: Rows per page, 1 to 1000 (larger values are clamped); 200 when you send no `limit`. Every call answers one page, and `next_cursor` is present while more rows remain.
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 200 }
         - name: cursor
           in: query
           required: false
@@ -11732,11 +11863,16 @@ paths:
         of the dahlia release train (the billing guide names the exact version),
         so mount it with a Stripe.js of that train. Authorizing now and
         capturing after registration works the same in both. The response's
-        `ui_mode` says what was really created (`embedded` or `elements`; a
-        domain payment has no redirect flow, so it is never `hosted`): an
-        `elements` request answers `embedded` when the billing provider could not create an
-        Elements session, so read it before mounting anything. Any other
-        `ui_mode`, `hosted` included, is a 400.
+        `ui_mode` says what was really created (`embedded`, `elements` or
+        `hosted`): an `elements` request answers `embedded` when the billing
+        provider could not create an Elements session, so read it before
+        mounting anything. `hosted` is the redirect to the payment page of the
+        billing provider: the session carries `url` and an empty `client_secret`, so
+        a caller that cannot mount the payment form (the widget's locked frame)
+        never holds a secret; `return_url` is where the buyer lands after paying
+        or backing out, and the domain is registered the same way, by the
+        provider's webhook or `POST /v1/registrar/fulfill`. Any other
+        `ui_mode` is a 400.
 
 
         **Retrying safely.** Send an `Idempotency-Key` where the workspace has
@@ -11765,10 +11901,10 @@ paths:
                     email: { type: string, format: email }
                     country: { type: string, description: ISO 3166-1 alpha-2. }
                 return_url: { type: string, format: uri }
-                ui_mode: { type: string, enum: [embedded, elements], default: embedded, description: 'How the payment is shown. Leave it out (or send null or an empty string) for embedded: a domain payment has no redirect flow. Never send `hosted`.' }
+                ui_mode: { type: string, enum: [embedded, elements, hosted], default: embedded, description: 'How the payment is shown. Leave it out (or send null or an empty string) for embedded. `hosted` is the redirect to the payment page of the billing provider: the answer carries `url` and an empty `client_secret`, and `return_url` is where the buyer lands.' }
       responses:
         '200':
-          description: Checkout session (embedded or elements). A replay of the same key answers the same session.
+          description: Checkout session (embedded, elements or hosted). A replay of the same key answers the same session.
           headers:
             Idempotency-Replayed:
               description: 'Set to `true` when this is the stored answer of an earlier request with the same key.'
@@ -12179,7 +12315,9 @@ paths:
         whether that destination is a known assistant's own (`verified`,
         `verified_as`) or the person's own computer (`local`), whether the name
         imitates a brand it does not belong to (`imitates`; such a request cannot
-        be approved), how the client identified itself, and the scopes asked for.
+        be approved), how the client identified itself, and the scopes offered for
+        approval (what the agent asked for, less `domains:purchase` while domain
+        buying is off).
         The unguessable request id is the capability: it needs no other
         credential and reveals only this.
       security: []
@@ -12248,7 +12386,9 @@ paths:
         of the workspace. An agent whose code goes to an unverified host needs
         `acknowledged_unverified: true`, and one whose name imitates a brand is
         refused (`403`). `domains:purchase` also needs a `spend_cap_cents` and a
-        saved card. Persistent access is the default; `persist: false` ends it
+        saved card. While domain buying is off, an approved `domains:purchase` is
+        left out of the grant, with its spend cap, and the missing cap and card checks
+        do not apply to it; if nothing else is approved the call is refused (`400`). Persistent access is the default; `persist: false` ends it
         after `expires_days`. The authorization code is single use and is
         exchanged at `POST /oauth/agent/token`.
       security:
@@ -13667,6 +13807,7 @@ components:
         - invite_accept_requires_console
         - invite_expired
         - key_application_mismatch
+        - key_exceeds_minter
         - keyless_invalid
         - keyless_not_granted
         - keyless_proof_missing
@@ -13721,6 +13862,7 @@ components:
         - registrar_unconfirmed
         - registration_failed
         - removal_in_progress
+        - reserved_hostname
         - restore_window_closed
         - route53_access_denied
         - route53_external_id_mismatch
@@ -13735,7 +13877,16 @@ components:
         - sandbox_domain_required
         - sandbox_domain_reserved
         - sandbox_limit
+        - sandbox_name_used
+        - sandbox_names_console_only
         - sandbox_not_allowed
+        - sandbox_run_active
+        - sandbox_run_written
+        - sandbox_zone_busy
+        - sandbox_zone_limit
+        - sandbox_zone_not_eligible
+        - sandbox_zone_rate_limited
+        - sandbox_zone_unavailable
         - saved_access_available
         - saved_access_link_failed
         - saved_access_not_usable
@@ -13762,6 +13913,7 @@ components:
         - write_in_progress
         - www_redirect_apex_only
         - zone_host_unsupported
+        - zone_not_delegated
         - zone_not_reached
     FulfillmentInProgressError:
       description: >-
@@ -16312,7 +16464,7 @@ components:
           type: boolean
           description: >-
             `true` when the key this session makes is a password that replaces
-            the provider's old one (REG.RU's alternative API password), so
+            the provider's old one, so
             anything still using the old password stops working. The popup says
             so while the key is made, before the password is set.
         error:
@@ -17129,7 +17281,7 @@ components:
           type: array
           description: >-
             Existing DNS records the automatic write would replace
-            (`value-mismatch`, `cname-collision`, `spf-merge`); these count
+            (`value-mismatch`, `cname-collision`, `spf-merge`, `mx-replace`, `mail-txt-replace`); these count
             toward `will_fallback_to_manual`. Within /v1 a
             `caa-blocks-letsencrypt` advisory is also listed here, as before
             `advisories` existed; it never counts toward the fallback, and new
@@ -17137,7 +17289,7 @@ components:
           items:
             type: object
             properties:
-              kind: { type: string, description: 'value-mismatch | cname-collision | spf-merge | caa-blocks-letsencrypt' }
+              kind: { type: string, description: 'value-mismatch | cname-collision | spf-merge | mx-replace | mail-txt-replace | caa-blocks-letsencrypt' }
               host: { type: string }
               type: { type: string }
               existing: { type: string }
@@ -17542,16 +17694,16 @@ components:
         message: { type: string }
     CheckoutSession:
       type: object
-      description: A checkout session for the embedded or elements payment form.
+      description: A checkout session for the embedded or elements payment form, or the hosted payment page.
       required: [id]
       properties:
         id: { type: string, examples: [cs_test_123] }
-        url: { type: string, format: uri, description: hosted checkout URL (unused for embedded and elements sessions). }
+        url: { type: string, format: uri, description: hosted checkout URL (set for a hosted session only; embedded and elements sessions carry client_secret instead). }
         client_secret: { type: string, description: mount the embedded checkout or the elements checkout with this. }
         ui_mode:
           type: string
-          enum: [embedded, elements]
-          description: How the session was really created. An `elements` request answers `embedded` when the billing provider could not create an Elements session. A domain payment has no redirect flow, so it is never `hosted`.
+          enum: [embedded, elements, hosted]
+          description: How the session was really created. An `elements` request answers `embedded` when the billing provider could not create an Elements session. `hosted` is the redirect to the payment page of the billing provider; the session then carries `url` and an empty `client_secret`.
     SellOrderView:
       type: object
       description: >-
@@ -18344,7 +18496,7 @@ components:
         client_id: { type: string }
         client_name: { type: string }
         redirect_uri: { type: string, description: Where the authorization code goes if the person approves. }
-        scopes: { type: array, items: { $ref: '#/components/schemas/AgentScope' }, description: What the agent asked for. }
+        scopes: { type: array, items: { $ref: '#/components/schemas/AgentScope' }, description: "The scopes offered for approval: what the agent asked for, less `domains:purchase` while domain buying is off." }
         state: { type: string, description: "The agent's own state value, echoed back to it." }
         issuer: { type: string, description: "The authorization server's issuer identifier. Add it as `iss` when Deny sends the browser back with `error=access_denied` (RFC 9207); the approval's `redirect_uri` already carries it." }
         redirect_host: { type: string, description: "The host of `redirect_uri`. The client cannot choose it freely the way it chooses its name, so show it." }
@@ -18378,7 +18530,7 @@ components:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/AgentScope' }
-          description: What is approved, a subset of what the agent asked for.
+          description: What is approved, a subset of what the agent asked for. While domain buying is off, `domains:purchase` is left out of the grant, and an approval that holds nothing else is refused (`400`).
         can_purchase: { type: boolean, deprecated: true, description: "Ignored. Purchase is allowed exactly when `domains:purchase` is among the scopes." }
         spend_cap_cents:
           type: integer
@@ -18386,7 +18538,8 @@ components:
           description: >-
             The monthly spend cap in US cents. Required, and above 0, with
             `domains:purchase`, which also needs a saved card (`409` without
-            one).
+            one). While domain buying is off, `domains:purchase` and this cap are
+            left out of the grant, so neither is required.
         persist: { type: boolean, default: true, description: "True (the default) keeps the access until it is revoked. False ends it after `expires_days`." }
         expires_days: { type: integer, minimum: 0, default: 30, description: "With `persist: false`, days until the grant expires." }
         acknowledged_unverified:

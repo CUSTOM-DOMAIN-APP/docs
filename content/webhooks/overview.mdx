@@ -48,6 +48,9 @@ link-local addresses are refused.
   [verify signatures](/docs/webhooks/verifying-signatures).
 </Callout>
 
+Where rotation is switched on for the workspace, a signing secret can be rotated by API with
+[`POST /v1/webhooks/{id}/secret:rotate`](/docs/api-reference/webhooks/rotateWebhookSecret).
+
 An empty `events` array subscribes to all events; `"*"` also matches all.
 
 Only an admin or an owner can add, remove or test a webhook endpoint. A member or viewer can see the list.
@@ -56,7 +59,9 @@ Manage endpoints: `GET /v1/webhooks` lists them (secrets omitted; tenant-wide
 with an API key, app-scoped with a widget JWT; `?app_id=` narrows to one
 application) and `DELETE /v1/webhooks/{id}` removes one (204). The tenant-wide list
 leaves out a [Sandbox](/docs/build/sandbox) application's endpoints unless
-`?app_id=` names it, so a test endpoint is never mistaken for a live one.
+`?app_id=` names it, so a test endpoint is never mistaken for a live one. It
+answers in pages of up to 200 (`limit` goes to 1000); follow `next_cursor` until
+it is absent.
 
 ## Event catalog
 

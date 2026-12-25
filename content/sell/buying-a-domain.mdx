@@ -4,6 +4,8 @@ description: "Buy a new domain that arrives connected."
 metaDescription: "Buy a new domain in the console with live pricing: the money-safe flow that authorizes, registers, then captures payment, and how it becomes a connected domain."
 ---
 
+Not available on the hosted service today.
+
 You can buy a brand-new domain without leaving the console, under **Buy a
 domain** in the console sidebar (`/app/sell`). Search a name to see availability with live retail
 pricing (the renewal price is shown up front), then register it in a couple of
@@ -90,17 +92,13 @@ subscription gets `402 billing_required` before anyone pays. Search and pricing 
 
 ## Availability
 
-Buying is live on the hosted service. The purchase engine is **fail-closed**:
-in any environment where `SELL_PURCHASE_ENABLED`, a registrar credential, and a
-Stripe key aren't all configured, purchasing returns `503` rather than taking
-an order it can't fulfill. Search and pricing work independently of the
-purchase gate. A purchase that takes no payment (`POST /v1/registrar/purchase`)
-has its own switch, `SELL_DIRECT_PURCHASE_ENABLED`, and is off on the hosted
-service: every purchase there goes through checkout.
+Buying is not available on the hosted service today: a checkout answers `503`
+before anyone pays. Search and pricing still work.
 
-The [MCP server](/docs/mcp/overview) has a `create-domain-order` tool, but
-purchases through MCP are off on the hosted service. The tool is gated by a
+The [MCP server](/docs/mcp/overview) defines a `create-domain-order` tool, but
+the hosted server does not list it, so purchases through MCP are off on the
+hosted service. The tool runs only on a server you run yourself over `stdio`, and is gated by a
 [purchase authorization callback](/docs/mcp/overview#purchase-authorization-callback)
 as well as by the direct purchase switch, and the hosted service configures no
-callback, so it answers `rejected`. Agents can still read orders with
-`check-order-status` and `list-domain-orders`.
+callback, so it answers `rejected`. The order reading tools `check-order-status`
+and `list-domain-orders` are stdio only too. Read orders in the console or with the API.

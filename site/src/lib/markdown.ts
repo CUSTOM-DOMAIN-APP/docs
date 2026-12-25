@@ -1,5 +1,6 @@
 import { source } from "@/lib/source";
 import { openapi } from "@/lib/openapi";
+import { apiPageProse, withProse } from "@/lib/api-page-prose.mjs";
 
 // The Markdown form of a docs page, served at /docs/<slug>.md (and /docs.md for
 // the docs home) and copied by the page's "Copy Markdown" button.
@@ -7,7 +8,8 @@ import { openapi } from "@/lib/openapi";
 // Written pages come from fumadocs-mdx's processed Markdown: the MDX with its
 // components reduced to their text. The generated API reference pages hold no
 // prose of their own (each one is a single component that renders an operation
-// of openapi-v1.yaml), so their Markdown is written from the same spec entry.
+// of openapi-v1.yaml), so their Markdown is written from the same spec entry,
+// after any lines written in the page's MDX above the component.
 
 export const SITE = "https://docs.customdomain.ai";
 
@@ -24,7 +26,10 @@ export async function pageMarkdown(page: Page, description: string | undefined):
   head.push(`Source: ${SITE}${page.url}`, "");
 
   const operations = await apiOperations(page);
-  const body = operations ? await operationsMarkdown(operations) : await page.data.getText("processed");
+  // A generated API page's own lines (such as "Not available on the hosted service today.") come first.
+  const body = operations
+    ? withProse(apiPageProse(await page.data.getText("raw")), await operationsMarkdown(operations))
+    : await page.data.getText("processed");
   // MDX comments ({/* ... */}) are notes for editors, not content.
   const text = body.replace(/^\{\/\*[\s\S]*?\*\/\}[ \t]*\n?/gm, "").trim();
   return `${head.join("\n")}\n${text}\n`;

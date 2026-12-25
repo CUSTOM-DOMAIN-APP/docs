@@ -26,8 +26,8 @@ the first five are offered in this order:
    provider allows it, our software makes a lasting API key there. Otherwise it
    edits the provider's DNS page for that one domain. A change that only adds
    records goes ahead by itself. A change that replaces or removes a record
-   waits for the customer's approval. It is offered to selected workspaces for
-   now (see [With secure sign-in](#with-secure-sign-in)).
+   waits for the customer's approval. See
+   [With secure sign-in](#with-secure-sign-in).
 4. **An API key**: the customer creates a scoped credential at the provider and
    pastes it; we write the records for them. At Amazon Route 53 an **access
    role** comes first: the customer lets our AWS account change the zone, with no
@@ -35,7 +35,8 @@ the first five are offered in this order:
 5. **Add the records**: the exact rows to copy, with provider-specific steps and a
    link to the provider's DNS page. This works at every provider.
 
-The sixth, **DNS hosting**, is offered beside these, not after them. The
+The sixth, **DNS hosting**, is offered beside these, not after them. It is not
+available on the hosted service today. The
 domain's owner changes its nameservers once, where the domain was bought.
 CustomDomain™ then hosts the zone and writes every record. Your customers are
 offered it only when your application turns it on. See [Managed
@@ -46,13 +47,14 @@ and names most of them from the domain's nameservers. Knowing a provider is not
 the same as writing its records. Most registrars give no third party a way to
 change DNS. For them, the way in is adding the records with that provider's own
 steps, or a secure sign-in where one is offered. The tables below show what the
-hosted service offers as of 2026-12-18. The live list, with each provider's way
-in, is at `GET /v1/providers/census`. The adapters are a separate list at `GET
+hosted service offers as of 2026-12-24. The way in at every provider is listed at
+[customdomain.ai/dns-providers](https://customdomain.ai/dns-providers). The adapters are a separate list at `GET
 /v1/providers`. Every adapter belongs to a provider the census lists.
 
 The console and the widget read the same verdict from
 `POST /v1/domains:check` (its `rails` block and `recommended_rail`), so they
-never disagree about what to show. `GET /v1/providers` lists every adapter and
+recommend the same way. Where a provider has a sign-in, the console leaves the API key out;
+the widget and the API still offer it. `GET /v1/providers` lists every adapter and
 `GET /v1/providers/census` routes every known provider to its mode.
 
 Root domains (`acme.com` rather than `www.acme.com`) depend on what the provider
@@ -65,7 +67,8 @@ records only you know (SES DKIM, a verification `TXT`), see
 | Provider | How it connects | Notes |
 | --- | --- | --- |
 | Cloudflare | **Sign in with Cloudflare** | A root CNAME is fine: Cloudflare flattens it. |
-| DigitalOcean, DNSimple, Linode (Akamai Cloud), Netlify, WordPress.com | **Sign in with the provider** | Netlify writes need the domain on Netlify DNS. |
+| DNSimple, Netlify | **Sign in with the provider** | Netlify writes need the domain on Netlify DNS. |
+| GoDaddy | **Sign in with GoDaddy** | New: `rails.oauth` on `POST /v1/domains:check` says whether it runs for a domain. If it does not finish, use a token or add the records. |
 | Azure DNS | **Sign in with Azure DNS** | Use a Microsoft account that can edit the domain's public zone; we find the subscription and resource group that hold it. An organization that limits user consent needs an admin to approve the app once. A subscription ID, a resource group and an access token work too. |
 | Google Cloud DNS | **Sign in with Google Cloud** | Use the Google account that can edit the domain's public Cloud DNS zone; we find the Google Cloud project that holds it. Until Google finishes reviewing the app, Google may show a notice that it has not verified the app yet. A project ID and an access token work too. |
 | Vercel | **Install CustomDomain™ on Vercel** | The sign-in is our Vercel integration: install it on the Vercel team that owns the domain. |
@@ -74,12 +77,12 @@ records only you know (SES DKIM, a verification `TXT`), see
 | NameSilo, Glauca Digital, Domain Chief | **One-click setup** (Domain Connect) | These providers serve our templates. |
 | Amazon Route 53 | **Access role** (recommended) | Create a role in your AWS account that lets us change this zone; nothing secret to paste. An IAM access key works too. |
 
-On the hosted service, a sign-in or approval at Cloudflare, DigitalOcean,
-DNSimple, Linode, Netlify, Porkbun, Vercel or WordPress.com is kept by default
+On the hosted service, a sign-in or approval at Cloudflare, DNSimple, Netlify,
+Porkbun or Vercel is kept by default
 as an encrypted grant. That lets us put the records back later and remove them
 when the domain is disconnected, without asking again. In the console, untick
 **Keep this sign-in** to use it once instead. The widget tells the customer the
-permission is kept. Every other sign-in (Azure DNS, Dynadot and Unstoppable
+permission is kept. Every other sign-in (Azure DNS, Dynadot, GoDaddy and Unstoppable
 Domains) is used once to write the records and then dropped. So we cannot repair
 those records later without asking again. See [Managed
 connections](/docs/connect-flow/managed-connections#managed-sign-in-grants).
@@ -97,32 +100,33 @@ today, so none of them appears in the console or the widget:
   Spaceship, XServer Domain and Muumuu Domain): the provider's own MCP server
   signs the customer in, and its DNS tools write the records. Each one is
   switched on only after the provider approves CustomDomain™ and a live test
-  passes. Until then, Hostinger, Namecheap and Spaceship connect with an API key
-  (Namecheap only for accounts that qualify). XServer Domain and Muumuu Domain
-  take the records by hand.
+  passes. Until then, all five connect with a [secure
+  sign-in](#with-secure-sign-in). Hostinger, Namecheap and Spaceship also take an
+  API key (Namecheap only for accounts that qualify).
+- **Sign in with DigitalOcean, Linode (Akamai Cloud) or WordPress.com**: not
+  available at the moment. DigitalOcean and WordPress.com connect with a secure
+  sign-in, and DigitalOcean and Linode with an API key.
 
 ### Speaks one-click setup, but has not onboarded our templates
 
-GoDaddy, IONOS, Aruba and Squarespace answer Domain Connect discovery but have
-not onboarded our templates. So the console does not offer a one-click button
-that would end on the provider's error page. Cloudflare and Vercel answer too
-and serve none of our templates. WordPress.com has not onboarded them either.
-For those three, the sign-in is the one-click path. Until each provider onboards
-the templates, here is how they connect. GoDaddy and IONOS use secure sign-in,
-where it is offered, or an API key. Squarespace uses secure sign-in, where it is
-offered, or records by hand. Aruba takes the records by hand.
+IONOS, Aruba and Squarespace answer Domain Connect discovery but have not
+onboarded our templates. So the console does not offer a one-click button that
+would end on the provider's error page. All three connect with a [secure
+sign-in](#with-secure-sign-in), and IONOS also with an API key. Cloudflare, Vercel
+and WordPress.com answer too and serve none of our templates.
 
 ## With secure sign-in
 
 Secure sign-in is for providers that offer no sign-in a third party can use. The
-hosted service has it on at Namecheap, GoDaddy, IONOS, Name.com, Squarespace,
-Hover, Spaceship and Hostinger, for the workspaces it is switched on for. At
-Namecheap, GoDaddy, Name.com, Spaceship, Hostinger and IONOS's US site, it also
-makes a lasting API key on the provider's own API page. The domain is then
-connected through the provider's API like any other key. Elsewhere, and wherever
-no key can be made, our software edits the provider's DNS page for that one
-domain once the customer approves the changes. Network Solutions and Wix are not
-offered yet. `POST /v1/domains:check` says per domain whether it runs
+hosted service has it on for every workspace, at most registrars and DNS hosts we
+recognize, Namecheap, Name.com, Squarespace, Hostinger, IONOS, Spaceship and Hover
+among them. [customdomain.ai/dns-providers](https://customdomain.ai/dns-providers)
+names them all. At Namecheap, Name.com, Spaceship, Hostinger and IONOS's US site,
+it can also make a lasting API key, and the domain is then connected through the
+provider's API like any other key. Elsewhere, and wherever no key can be made, our
+software edits the provider's DNS page for that one domain. Wix is not offered
+yet. If a secure sign-in cannot finish, the exact records are
+shown instead. `POST /v1/domains:check` says per domain whether it runs
 (`rails.cloud_browser`). Where it makes a key, `rails.cloud_browser.key` says
 what the key can do beyond DNS (`rights`) and when it ends. See [Secure
 sign-in](/docs/guides/secure-sign-in#which-providers), and
@@ -137,7 +141,7 @@ setup](/docs/dns/provider-setup) for every provider's steps.
 
 | Provider | What you create | Before you start |
 | --- | --- | --- |
-| GoDaddy | Personal Access Token with `domains.domain:read` and `domains.dns:update` | Any account that holds a domain can create one. One-click setup is waiting on GoDaddy's onboarding. Secure sign-in makes the token for you, where it is offered. |
+| GoDaddy | Personal Access Token with `domains.domain:read` and `domains.dns:update` | Any account that holds a domain can create one. Or sign in with GoDaddy, where it is offered. |
 | Namecheap | API key (and your username) | Only accounts with 20 or more domains, a $50 balance, or $50 spent in the last 2 years; whitelist `100.48.24.176`. Not for domains on Namecheap hosting DNS. Secure sign-in turns the API on for you, where it is offered. |
 | Amazon Route 53 | IAM access key (plus the session token for temporary `ASIA` keys) | The access role above is the recommended alternative. |
 | Alibaba Cloud DNS | RAM AccessKey ID and secret (plus an STS security token for temporary credentials) | The domain must already be a zone in Alibaba Cloud DNS. |
@@ -154,7 +158,7 @@ setup](/docs/dns/provider-setup) for every provider's steps.
 | Constellix | API key and secret key | |
 | cPanel hosts | cPanel username, API token and server hostname | For hosts that run cPanel; we connect on port 2083. |
 | deSEC | API token | |
-| DigitalOcean | Personal access token with the domain scopes | Or sign in with DigitalOcean. |
+| DigitalOcean | Personal access token with the domain scopes | |
 | DirectAdmin hosts | DirectAdmin username, Login Key and server hostname | For hosts that run DirectAdmin; we connect on port 2222 (or 443 when you add `:443` after the hostname). The server must be reachable from `100.48.24.176` and use a certificate a browser trusts. You choose it yourself, since nothing detects DirectAdmin from nameservers. |
 | DNSimple | Account API access token | Or sign in with DNSimple. |
 | DNS Made Easy | API key and secret key | |
@@ -177,7 +181,7 @@ setup](/docs/dns/provider-setup) for every provider's steps.
 | INWX | Username and password of a sub account with only the DNS role | No Mobile TAN. Used once and never stored. |
 | IONOS | API key (public prefix and secret) | |
 | Joker.com | DMAPI API key from a free Joker.com reseller account | The domain must be in that account and use Joker.com's own nameservers. A write replaces the whole zone, so a zone with a record type the API cannot write back is refused. |
-| Linode | Personal access token with Domains read/write | Or sign in with Linode. |
+| Linode | Personal access token with Domains read/write | |
 | Loopia | API user and password | Needs LoopiaDNS or web hosting. Used once and never stored. |
 | LuaDNS | API key and account email | Turn on API access first. |
 | Metaname | Account reference and API key | The key can change every zone in the account. The domain must use Metaname's own nameservers. |
@@ -326,7 +330,7 @@ Juming, Just Host, Kajabi, Locaweb, Lovable, LuaDNS, METUnic, Microsoft 365,
 Mijndomein, Moniker, Name.com, NameBright, Namecheap, NameMart, NameSilo,
 Namify, Natro, Netlify, Network Solutions, NiceNIC, Njalla, Now.cn, o2switch,
 Odoo Online, Onamae.com, one.com, Openprovider, OpenSRS, OVHcloud, Papaki,
-Porkbun, PowerDNS, REG.RU, Register.com, Register.it, Registro.br,
+Porkbun, PowerDNS, Register.com, Register.it, Registro.br,
 ResellerClub, RU-CENTER, Sav.com, Shopify, Simply.com, SITE123, SiteGround,
 Spaceship, Square Online (Weebly), Squarespace Domains, STRATO, Strikingly,
 Subreg.cz, Tencent Cloud DNSPod, TransIP, Tumblr, Turbify (formerly Yahoo
